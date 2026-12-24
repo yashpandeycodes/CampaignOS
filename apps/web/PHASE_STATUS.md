@@ -1,6 +1,6 @@
 # CampaignOS Frontend — Phase Status (`apps/web/`)
 
-## Current Status: Phase 3A Complete (Homepage & Workspace Integration Pending Phase 3B+)
+## Current Status: Phase 3B Technical Implementation Complete (Live Browser E2E Verification Pending Sandbox Limitation; Decision Workspace Pending Phase 4)
 
 ### Phase 0A — Read-Only Repository Inspection
 - **Status:** Done (approved).
@@ -12,21 +12,22 @@
 - **Status:** Done (approved).
 
 ### Phase 2 — Campaign Goal Intake & Clarification (`apps/web/` Only)
-- **Status:** Local UI complete & approved (live backend submission intentionally deferred until Phase 3B).
+- **Status:** Done (approved).
 
 ### Phase 3A — Contract Synchronization & Typed API Integration (`apps/web/` Only)
-- **Status:** Done.
-- **Delivered:**
-  - Reproducible schema sync & parity verification (`scripts/sync-contracts.mjs`, `apps/web/contracts/*.schema.json`, `npm run contracts:sync`, `npm run contracts:verify`).
-  - Contract-aligned `1.0.0` TypeScript types (`types/contracts.ts`) and standardized backend `ErrorResponse` handling in `types/api.ts` + `lib/api-client.ts`.
-  - JSON Schema Draft `2020-12` runtime validator using `Ajv2020` + `ajv-formats` (`lib/validation/contract-validator.ts`, `lib/validation/local-route-schemas.ts`) enforcing cross-file `$ref`s and semantic invariants (`low <= p50 <= high`, budget accounting, `lift_vs_baseline_pct === null` when baseline is `0`).
-  - Centralized typed service layer (`lib/services/health-service.ts`, `creator-service.ts`, `plan-service.ts`, `service-utils.ts`) validating outgoing requests, `schema_version`, and incoming responses.
-  - Contract-aligned null-safe formatters (`lib/formatters.ts`) preserving `null` as `"Unavailable"`, categorical `confidence_level`, and uncalibrated `scenario_views_estimate` semantics.
-  - Isolated contract & service unit tests (`tests/contracts/schema-validation.test.ts`, `tests/services/api-services.test.ts`, `tests/formatters.test.ts`) plus live backend smoke script (`scripts/smoke-live-backend.mjs`) and `CONTRACT_INTEGRATION.md`.
-- **Verified Live Backend Smoke Test (`http://localhost:8000`):**
-  - `GET /health`, `GET /api/v1/creators`, `POST /api/v1/plans` (valid & incomplete examples), `GET /api/v1/plans/{plan_id}`, and `POST /api/v1/plans/{plan_id}/clarify` all returned `200 OK` and passed Draft 2020-12 schema validation.
-  - Live backend uses `ml_mode: "mock"`, `llm_mode: "mock"`, `optimizer_mode: "ortools"`, `creator_data_source: "simulated"`.
+- **Status:** Done (approved).
 
-### Active External Blockers (For Phase 3B Browser Integration)
-- **Backend CORS:** `backend/app/main.py` lacks `CORSMiddleware`; `OPTIONS /api/v1/plans` returns `405` and `Origin: http://localhost:3099` receives no `Access-Control-Allow-Origin` header. Member 2 must enable CORS for `http://localhost:3099` before live browser submission in Phase 3B.
-- **Upstream Schema Gaps:** `HealthResponse` and `CreatorListResponse` lack standalone `.schema.json` files in `contracts/` (bridged via local companion schemas in `apps/web/lib/validation/local-route-schemas.ts`).
+### Phase 3B — Live Campaign Intake & Clarification (`apps/web/` Only)
+- **Status:** Technically implemented and unit/build-verified; live HTTP flows verified against `http://localhost:8000` (live visual browser E2E verification pending outside sandbox).
+- **Delivered:**
+  - `lib/hooks/use-campaign-intake.ts`: Explicit UI state machine (`idle`, `submitting_plan`, `needs_clarification`, `submitting_clarification`, `draft_ready`, `error`), `HealthStatus` lifecycle (`checking`, `available`, `unavailable`, `misconfigured`, `unsupported_version`), synchronous duplicate-submit lock, `AbortController` + sequence stale-response ignoring, no auto-retry on POST, and user-friendly `ApiError`/`BackendErrorCode` mapping preserving `requestId`.
+  - `components/campaign/backend-status.tsx`: Compact header status badge reflecting live `HealthResponse` modes (`Mock ML/LLM · simulated creators` vs `Live`, offline + retry, unconfigured, schema mismatch).
+  - Connected `BriefComposer` (`createPlan({ goal_text })`), upgraded `ClarificationPanel` (multi-question, `field_target`, `why_it_matters`, optional clickable `options` chips, multi-round `clarifyPlan`, `Edit brief` preservation), and minimal `PlanReady` handoff view (budget/spend/unallocated/selected creators, `Verify saved plan` via `getPlan`, and `Demo mode · Mock & simulated outputs` provenance alert).
+  - Expanded Vitest suite (`12` files, `57` tests) covering health checks, natural-language submission, multi-round clarification, new `plan_id` preservation, duplicate-submit guard, draft preservation on errors, malformed schema rejection, and keyboard shortcuts.
+- **Verification Limitations:**
+  - Live backend operates in `ml_mode: "mock"`, `llm_mode: "mock"`, `optimizer_mode: "ortools"`, `creator_data_source: "simulated"`.
+  - Live browser pane navigation to `http://localhost:3099/` is isolated from sandboxed dev servers (`net::ERR_CONNECTION_TIMED_OUT`), so full interactive browser E2E verification must be run locally outside the sandbox.
+
+### Active External Items (For Phase 4 Decision Workspace)
+- Upstream schema files for `HealthResponse` and `CreatorListResponse` in `contracts/` remain bridged by `apps/web/lib/validation/local-route-schemas.ts`.
+- Full decision workspace (creator comparison, prediction ranges, specialist agent evidence & disagreements, budget refinement, and approval) belongs to Phase 4.
