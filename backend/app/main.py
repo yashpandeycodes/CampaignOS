@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from backend.app.api import creators, health, ml_debug, plans
@@ -68,6 +69,15 @@ def create_app(
     app.state.llm_client = llm_client
     app.state.optimizer = optimizer
     app.state.planner = planner
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID"],
+    )
 
     @app.middleware("http")
     async def attach_request_id(request: Request, call_next):
