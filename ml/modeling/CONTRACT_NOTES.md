@@ -91,3 +91,39 @@ PROVISIONAL.
 - Confidence is not represented numerically in the current internal output.
 - Synthetic mode is represented separately and must never be relabeled as real.
 - No guaranteed future-performance language is supported.
+
+## Phase 2 implementation audit
+
+The public interface is implemented in `ml/predict.py` as:
+
+```python
+predict(request: dict, *, mode: str = "real") -> dict
+```
+
+It supports `mode="mock"` and defaults to real mode. Real mode currently
+raises `ModelNotReadyError`; it never substitutes a mock response.
+
+The contract adapter performs a provisional request/response shape and numeric
+validation. It also detects `contracts/ml_prediction.schema.json` and uses
+`jsonschema` when that official file is published. It resolves repository-local
+references through the contract file URI and does not make network requests.
+
+The mock predictor is deterministic and uses fixed fictional histories for
+`DEMO_CREATOR_A` and `DEMO_CREATOR_B`. Unknown creators have a zero-value
+mock fallback and a warning.
+
+The provisional response field names remain:
+
+- `creator_id`
+- `item_id`
+- `low_views`
+- `p50_views`
+- `high_views`
+- `historical_baseline`
+- `confidence`
+- `model_version`
+- `mock_metadata`
+- `warnings`
+
+These names are not official and must be reconciled with Member 2.
+The mock confidence field is `null` because no real calibration exists.

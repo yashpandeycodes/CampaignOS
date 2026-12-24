@@ -222,3 +222,91 @@ by an implementation step.
 - Whether historical baseline is creator mean, creator median, or another
   approved definition.
 - Exact unavailable-feature policy and unknown-creator behavior.
+
+## Phase 2 — Public prediction interface and deterministic mock
+
+Status: complete
+
+### Files created
+
+- `ml/modeling/contract_adapter.py`
+- `ml/modeling/mock_predictor.py`
+- `ml/modeling/tests/test_contract_adapter.py`
+- `ml/modeling/tests/test_mock_predictor.py`
+- `ml/modeling/examples/prediction_request.json`
+- `ml/modeling/examples/prediction_response.json`
+- `ml/modeling/examples/README.md`
+
+### Files modified
+
+- `ml/predict.py`
+- `ml/modeling/README.md`
+- `ml/modeling/CONTRACT_NOTES.md`
+- `ml/modeling/PHASE_STATUS.md`
+
+No contract, backend, data, root requirements, or entry-point files outside
+the allowed public entry point were modified.
+
+### Exact callable interface
+
+```python
+from ml.predict import predict
+
+result = predict(request, mode="mock")
+```
+
+The default signature behavior is:
+
+```python
+predict(request: dict, *, mode: str = "real") -> dict
+```
+
+### Mock and real behavior
+
+Mock calls use fixed fictional histories and deterministic empirical 10th,
+50th, and 90th percentiles. Baseline is the mean of up to five eligible
+historical outcomes. Identical calls return identical output.
+
+Real calls do not fall back to mock. They raise `ModelNotReadyError` when no
+real provider is implemented or no model artifact is present.
+
+### Cutoff handling
+
+`cutoff_date`, `published_at`, and `observed_at` must be timezone-aware ISO
+8601 strings. A history row is eligible only when both timestamps are at or
+before cutoff. A row matching the requested `item_id` is excluded.
+
+### Contract compatibility
+
+The official contract is still absent. The implementation has provisional
+request and response validation and clearly marks all sample payloads as
+provisional. If `contracts/ml_prediction.schema.json` appears later, the
+adapter automatically attempts official validation using `jsonschema`.
+
+`confidence` is `null` for mock output. It is not a calibrated real-world
+confidence score.
+
+### Actual test results
+
+- `python -m pytest ml/modeling/tests -q`
+- 26 tests passed in 18.77 seconds.
+- The suite covers adapter validation, cutoff handling, ID preservation,
+  deterministic output, unknown creators, mock metadata, real-mode failure,
+  and sample-output consistency.
+
+No real model was trained. No final test outcome was opened.
+
+### Information to send Member 2
+
+- Shared schema location and exact request/response field names.
+- Whether low/p50/high use P10/P50/P90 or another quantile definition.
+- Whether `confidence` is numeric, enum, or optional.
+- Batch support and official additional-property rules.
+- Official cutoff-date semantics and forecast horizon.
+- Official error response shape.
+
+### Blockers
+
+- Shared contract remains missing.
+- Real model artifact remains missing.
+- Trained P50 quantile models and measured confidence remain pending.

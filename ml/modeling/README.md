@@ -33,3 +33,53 @@ Both leave test.parquet closed. Only fit after agreeing on the contract and revi
 
 ## Remaining milestones
 Agree the real schema with 1A. Tune using training and validation only before final calibration. Freeze the model and feature list. Coordinate a blinded same-row LLM baseline with M4. Implement a one-time real test evaluation with per-group failures and interval coverage. Implement predict_creator with the shared feature builder and M2's agreed API. Backtest M2's optimizer vs follower-first under identical budgets, simulated costs, availability and predeclared later-post matching. Report proxy views and spend, not causal sales. Document dataset, model and limits. These steps are outside this starter.
+
+## Phase 2 public interface
+
+Member 2 can integrate through the thin public entry point:
+
+```python
+from ml.predict import predict
+
+mock_result = predict(request, mode="mock")
+```
+
+The default is real mode:
+
+```python
+real_result = predict(request)
+```
+
+Real mode raises `ModelNotReadyError` when no trained provider/artifact is
+available. It never returns mock predictions. Importing `ml.predict` does not
+load a model or start training.
+
+### Provisional request
+
+```json
+{
+  "creator_id": "DEMO_CREATOR_A",
+  "item_id": "DEMO_ITEM_001",
+  "cutoff_date": "2026-01-10T00:00:00Z",
+  "history": []
+}
+```
+
+`history` entries use `published_at`, `observed_at`, `views`, and optionally
+`item_id`. Dates must be timezone-aware ISO 8601 strings. Both publication and
+observation must be at or before `cutoff_date`. An entry matching `item_id`
+is excluded.
+
+### Mock behavior
+
+Mock responses use deterministic fictional creator histories. Identical
+requests produce identical output. The provisional defaults are mean baseline,
+empirical 10th/50th/90th percentiles, and no calibrated numeric confidence.
+
+Mock output includes `mock_metadata.mode="mock"` and
+`mock_metadata.is_synthetic=true`. Confidence is `null`, not a real calibrated
+confidence score.
+
+The official shared JSON contract is not currently available. Request and
+response examples under `ml/modeling/examples/` are therefore explicitly
+provisional and must not be claimed as official validation.
