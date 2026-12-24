@@ -1,34 +1,32 @@
 # CampaignOS Frontend — Phase Status (`apps/web/`)
 
-## Current Status: Phase 2 Local UI Complete (Backend Intake & Clarification Integration Pending)
+## Current Status: Phase 3A Complete (Homepage & Workspace Integration Pending Phase 3B+)
 
 ### Phase 0A — Read-Only Repository Inspection
-- **Status:** Done (approved by team).
+- **Status:** Done (approved).
 
 ### Phase 0B — Frontend Technical Foundation (`apps/web/` Only)
-- **Status:** Done (approved by team).
+- **Status:** Done (approved).
 
 ### Phase 1 — Premium UI/UX Design System (`apps/web/` Only)
-- **Status:** Done (approved by team).
-- **Phase 2 Housekeeping Applied:**
-  - Fixed `TabsList` underline `-mb-px` / `overflow-x-auto` clipping and vertical scrollbar behavior (`components/ui/tabs.tsx`).
-  - Restricted `/design-system` (`app/design-system/page.tsx`) to return `notFound()` when `NODE_ENV === "production"`.
-  - Clarified in `DESIGN_SYSTEM.md` and `design-system-preview.tsx` that `Manrope`, `Inter`, and `Geist Mono` are unbundled OS-preferred font stacks falling back to system fonts.
-  - Replaced temporary Phase 1 homepage status content (`app/page.tsx`) with the CampaignOS intake workspace.
+- **Status:** Done (approved).
 
 ### Phase 2 — Campaign Goal Intake & Clarification (`apps/web/` Only)
-- **Status:** Local UI & presentation architecture complete; backend goal parsing, clarification roundtrips, and plan generation remain **pending** until Member 2 publishes `contracts/` and `NEXT_PUBLIC_API_BASE_URL`.
-- **Delivered:**
-  - Compact `WorkspaceHeader` with original geometric CampaignOS mark, wordmark, and `"How it works"` dialog (zero fake auth/history controls).
-  - Natural-language `BriefComposer` (`"What are we planning today?"`) supporting multiline `Enter`, `Ctrl/Cmd + Enter` submit, whitespace validation, disabled state when unconfigured/invalid, duplicate-submit protection, and draft preservation on errors.
-  - Three starter `ExamplePrompts` (Product launch ₹10 lakh, Audience growth ₹5 lakh, Budget efficiency ₹3 lakh) that populate the composer for editing without auto-submitting.
-  - Understated `SpecialistAgents` introduction (`Trend Scout`, `Influencer Intel`, `Campaign Auditor`) with zero fake outputs or progress metrics.
-  - Reusable `ClarificationPanel` distinguishing the preserved original brief (`Edit brief` / `Back to brief`) from a backend-provided question and answer input, without fabricating clarification questions.
-  - Component & unit tests covering intake, clarification, homepage, and `/design-system` production restriction.
-- **Verification Limitations:**
-  - `typecheck`, `lint`, `vitest`, and `next build` run and pass in the sandbox.
-  - Live browser visual verification across desktop (`1440px`, `1024px`), tablet (`768px`), and mobile (`390px`) viewports is blocked by sandbox localhost isolation (`net::ERR_CONNECTION_TIMED_OUT`), and sandbox restrictions were not bypassed automatically.
+- **Status:** Local UI complete & approved (live backend submission intentionally deferred until Phase 3B).
 
-### Active External Blockers (For Phase 3 Integration)
-- `contracts/` remains empty (awaiting Member 2's schemas, example payloads, and deterministic mock backend).
-- `NEXT_PUBLIC_API_BASE_URL` target URL and port remain unset pending Member 2's backend startup instructions.
+### Phase 3A — Contract Synchronization & Typed API Integration (`apps/web/` Only)
+- **Status:** Done.
+- **Delivered:**
+  - Reproducible schema sync & parity verification (`scripts/sync-contracts.mjs`, `apps/web/contracts/*.schema.json`, `npm run contracts:sync`, `npm run contracts:verify`).
+  - Contract-aligned `1.0.0` TypeScript types (`types/contracts.ts`) and standardized backend `ErrorResponse` handling in `types/api.ts` + `lib/api-client.ts`.
+  - JSON Schema Draft `2020-12` runtime validator using `Ajv2020` + `ajv-formats` (`lib/validation/contract-validator.ts`, `lib/validation/local-route-schemas.ts`) enforcing cross-file `$ref`s and semantic invariants (`low <= p50 <= high`, budget accounting, `lift_vs_baseline_pct === null` when baseline is `0`).
+  - Centralized typed service layer (`lib/services/health-service.ts`, `creator-service.ts`, `plan-service.ts`, `service-utils.ts`) validating outgoing requests, `schema_version`, and incoming responses.
+  - Contract-aligned null-safe formatters (`lib/formatters.ts`) preserving `null` as `"Unavailable"`, categorical `confidence_level`, and uncalibrated `scenario_views_estimate` semantics.
+  - Isolated contract & service unit tests (`tests/contracts/schema-validation.test.ts`, `tests/services/api-services.test.ts`, `tests/formatters.test.ts`) plus live backend smoke script (`scripts/smoke-live-backend.mjs`) and `CONTRACT_INTEGRATION.md`.
+- **Verified Live Backend Smoke Test (`http://localhost:8000`):**
+  - `GET /health`, `GET /api/v1/creators`, `POST /api/v1/plans` (valid & incomplete examples), `GET /api/v1/plans/{plan_id}`, and `POST /api/v1/plans/{plan_id}/clarify` all returned `200 OK` and passed Draft 2020-12 schema validation.
+  - Live backend uses `ml_mode: "mock"`, `llm_mode: "mock"`, `optimizer_mode: "ortools"`, `creator_data_source: "simulated"`.
+
+### Active External Blockers (For Phase 3B Browser Integration)
+- **Backend CORS:** `backend/app/main.py` lacks `CORSMiddleware`; `OPTIONS /api/v1/plans` returns `405` and `Origin: http://localhost:3099` receives no `Access-Control-Allow-Origin` header. Member 2 must enable CORS for `http://localhost:3099` before live browser submission in Phase 3B.
+- **Upstream Schema Gaps:** `HealthResponse` and `CreatorListResponse` lack standalone `.schema.json` files in `contracts/` (bridged via local companion schemas in `apps/web/lib/validation/local-route-schemas.ts`).

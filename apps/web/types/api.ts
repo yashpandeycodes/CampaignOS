@@ -1,9 +1,9 @@
 /**
- * Schema-agnostic transport and provisional UI primitives for apps/web.
- *
- * Domain DTOs (creators, plans, agent outputs, ML evaluations) are intentionally
- * omitted until Member 2 publishes canonical JSON schemas under contracts/.
+ * Transport-level primitives for apps/web API services.
+ * Contract-aligned domain DTOs live in `@/types/contracts`.
  */
+
+import type { BackendErrorCode, ErrorDetail, ViewsRange } from "@/types/contracts";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -13,13 +13,17 @@ export type ApiErrorCode =
   | "TIMEOUT"
   | "HTTP_ERROR"
   | "PARSE_ERROR"
+  | "SCHEMA_VALIDATION_ERROR"
+  | "UNSUPPORTED_SCHEMA_VERSION"
   | "ABORTED";
 
 export interface ApiError {
   code: ApiErrorCode;
   message: string;
   status: number | null;
-  details?: unknown;
+  backendCode?: BackendErrorCode;
+  requestId?: string;
+  details?: ErrorDetail[] | unknown;
 }
 
 export type ApiResult<T> =
@@ -41,19 +45,8 @@ export interface ApiRequestOptions {
   signal?: AbortSignal;
 }
 
-/**
- * Provisional UI-presentation interval helper subordinate to future `contracts/` schemas.
- *
- * - `p50` represents the median quantile, never an assumed arithmetic mean.
- * - Do not assume confidence fields (when later introduced by contracts) are probabilities.
- */
-export interface QuantileRange {
-  low: number;
-  p50: number;
-  high: number;
-}
+/** @deprecated Use `ViewsRange` from `@/types/contracts`. */
+export type QuantileRange = ViewsRange;
 
-/**
- * Alias highlighting provisional status until canonical schemas land in `contracts/`.
- */
-export type ProvisionalQuantileRange = QuantileRange;
+/** @deprecated Use `ViewsRange` from `@/types/contracts`. */
+export type ProvisionalQuantileRange = ViewsRange;

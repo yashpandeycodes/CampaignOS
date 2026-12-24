@@ -1,4 +1,5 @@
 import { getApiBaseUrl } from "@/lib/env";
+import { validateErrorResponse } from "@/lib/validation/contract-validator";
 import type { ApiRequestOptions, ApiResult } from "@/types/api";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -42,8 +43,9 @@ export interface ApiClientConfig {
 }
 
 /**
- * Centralized, schema-agnostic HTTP client for future backend integration.
- * Returns normalized `ApiResult<T>` values and never fabricates fallback data.
+ * Centralized HTTP client for backend integration.
+ * Normalizes transport failures and standardized `ErrorResponse` envelopes without
+ * exposing raw stack traces or fabricating fallback payloads.
  */
 export class ApiClient {
   private readonly explicitBaseUrl: string | null | undefined;
@@ -137,6 +139,22 @@ export class ApiClient {
       }
 
       if (!response.ok) {
+        const errorEnvelope = validateErrorResponse(parsed.value);
+        if (errorEnvelope.ok && errorEnvelope.data) {
+          const { error: backendError } = errorEnvelope.data;
+          return {
+            ok: false,
+            error: {
+              code: "HTTP_ERROR",
+              backendCode: backendError.code,
+              requestId: backendError.request_id,
+              message: backendError.message,
+              status: response.status,
+              details: backendError.details,
+            },
+          };
+        }
+
         return {
           ok: false,
           error: {

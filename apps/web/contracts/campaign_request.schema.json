@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://campaignos.local/contracts/v1.0.0/campaign_request.schema.json",
+  "title": "Campaign Request Contracts (v1.0.0)",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "BrandContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "brand_name": { "type": ["string", "null"] },
+        "industry": { "type": ["string", "null"] },
+        "target_audience": { "type": ["string", "null"] },
+        "topics_prefer": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "topics_avoid": { "type": "array", "items": { "type": "string" }, "default": [] }
+      }
+    },
+    "PlanConstraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_creators": { "type": ["integer", "null"], "minimum": 1 },
+        "max_posts_per_creator": { "type": ["integer", "null"], "minimum": 1, "maximum": 10 },
+        "min_confidence": { "type": ["string", "null"], "enum": ["low", "medium", "high", null] },
+        "excluded_creator_ids": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "pinned_creator_ids": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "max_share_per_creator": { "type": ["number", "null"], "exclusiveMinimum": 0, "maximum": 1 }
+      }
+    },
+    "ClarificationAnswer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["question_id", "answer"],
+      "properties": {
+        "question_id": { "type": "string", "minLength": 1 },
+        "answer": { "type": "string", "minLength": 1 }
+      }
+    },
+    "PlanClarifyRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "goal_text": { "type": ["string", "null"] },
+        "budget_inr": { "type": ["integer", "null"], "exclusiveMinimum": 0 },
+        "answers": { "type": "array", "items": { "$ref": "#/$defs/ClarificationAnswer" }, "default": [] }
+      }
+    },
+    "ParsedRefinementOverrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "budget_inr": { "type": ["integer", "null"], "exclusiveMinimum": 0 },
+        "excluded_creator_ids": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "pinned_creator_ids": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "ask_about_creator_id": { "type": ["string", "null"] },
+        "max_posts_per_creator": { "type": ["integer", "null"], "minimum": 1, "maximum": 10 },
+        "max_creators": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "PlanRefineRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instruction_text"],
+      "properties": {
+        "instruction_text": { "type": "string", "minLength": 1 },
+        "parsed_overrides": { "anyOf": [{ "$ref": "#/$defs/ParsedRefinementOverrides" }, { "type": "null" }] }
+      }
+    },
+    "PlanApproveRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "approved_by": { "type": ["string", "null"] },
+        "approval_note": { "type": ["string", "null"] }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0", "default": "1.0.0" },
+    "campaign_id": { "type": ["string", "null"] },
+    "goal_text": { "type": ["string", "null"] },
+    "budget_inr": { "type": ["integer", "null"], "exclusiveMinimum": 0 },
+    "as_of_date": { "type": ["string", "null"], "format": "date" },
+    "objective": { "type": ["string", "null"], "enum": ["views", "engagement", "balanced", null] },
+    "brand_context": { "anyOf": [{ "$ref": "#/$defs/BrandContext" }, { "type": "null" }] },
+    "constraints": { "anyOf": [{ "$ref": "#/$defs/PlanConstraints" }, { "type": "null" }] },
+    "clarification_answers": { "type": "array", "items": { "$ref": "#/$defs/ClarificationAnswer" }, "default": [] },
+    "request_metadata": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "session_id": { "type": ["string", "null"] },
+        "client_turn": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    }
+  }
+}
