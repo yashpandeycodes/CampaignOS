@@ -1,0 +1,92 @@
+{
+  "model_name": "catboost_quantile_log1p",
+  "model_version": "1.0.0",
+  "synthetic": false,
+  "dataset_fingerprint": "09b4eb71295752705e472ebefeac9d2afab4177b7a818af795dea62744a48eb2",
+  "source": "Trending YouTube Video Statistics (USvideos.csv mirror: github.com/bfeldhau/CS620Project, originally Kaggle)",
+  "target_definition": "Cumulative views at earliest observed trending_date snapshot (within 30 days after publish_time, UTC)",
+  "nominal_coverage": 0.8,
+  "calibration_method": "split_conformal_log1p_max_quantile_residual",
+  "calibration_q_hat_log1p": 0.108091,
+  "test_overall_calibrated": {
+    "n_rows": 821,
+    "catboost_quantile": {
+      "mae": 1123116.83,
+      "rmse": 2887717.24,
+      "wape": 0.728379,
+      "coverage": 0.7588,
+      "median_interval_width": 1386875.03,
+      "pinball_q10": 144348.99,
+      "pinball_q50": 561558.41,
+      "pinball_q90": 529774.98
+    },
+    "baseline_recent_mean": {
+      "mae": 1124626.38,
+      "rmse": 2966396.01,
+      "wape": 0.729358
+    },
+    "baseline_recent_median": {
+      "mae": 1119751.54,
+      "rmse": 2998008.15,
+      "wape": 0.726196
+    }
+  },
+  "test_overall_uncalibrated": {
+    "coverage": 0.7296,
+    "median_interval_width": 1224916.68
+  },
+  "test_cold_start": {
+    "n_rows": 113,
+    "catboost_quantile": {
+      "mae": 2004518.94,
+      "rmse": 4382348.98,
+      "wape": 0.940317,
+      "coverage": 0.6195,
+      "median_interval_width": 1315225.69,
+      "pinball_q10": 212157.31,
+      "pinball_q50": 1002259.47,
+      "pinball_q90": 1190419.19
+    },
+    "baseline_recent_mean": {
+      "mae": 1972168.25,
+      "rmse": 4368751.7,
+      "wape": 0.925141
+    },
+    "baseline_recent_median": {
+      "mae": 1972168.25,
+      "rmse": 4368751.7,
+      "wape": 0.925141
+    }
+  },
+  "test_warm_history": {
+    "n_rows": 708,
+    "catboost_quantile": {
+      "mae": 982441.07,
+      "rmse": 2569948.77,
+      "wape": 0.678573,
+      "coverage": 0.7811,
+      "median_interval_width": 1472111.32,
+      "pinball_q10": 133526.47,
+      "pinball_q50": 491220.53,
+      "pinball_q90": 424333.17
+    },
+    "baseline_recent_mean": {
+      "mae": 989354.87,
+      "rmse": 2675394.48,
+      "wape": 0.683348
+    },
+    "baseline_recent_median": {
+      "mae": 983701.98,
+      "rmse": 2715948.49,
+      "wape": 0.679444
+    }
+  },
+  "train_cold_start_median_fallback_views": 161364.0,
+  "limitations": [
+    "USvideos.csv contains only videos that reached YouTube's US Trending tab (selection bias).",
+    "Observation horizon varies within (0, 30] days (not a fixed 7-day or 30-day window).",
+    "creator_id uses channel_title proxy because channel_id is absent in source CSV.",
+    "Conformal interval endpoints are calibrated marginal intervals, not exact conditional P10/P90 quantiles.",
+    "Distribution shift between historical periods can cause test coverage to differ from nominal 80%."
+  ]
+}

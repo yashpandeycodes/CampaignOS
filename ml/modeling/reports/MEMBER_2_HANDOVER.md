@@ -1,174 +1,46 @@
-# Member 2 Handover
+# Member 2 Handover — Real ML Prediction Interface (`v1.0.0`)
 
-## Callable
-
+## Exact Import & Callable
 ```python
-def predict(request: dict, *, mode: str = "real") -> dict
+from ml.predict import ModelNotReadyError, predict
+from ml.modeling.contract_adapter import InvalidPredictionRequest
+
+response = predict(request_dict, mode="real")  # default mode="real"
 ```
 
-Import:
+## Required Artifact Files (`artifacts/ml/`)
+- `model_q10.cbm` — CatBoost `Quantile:alpha=0.10` (`log1p` target)
+- `model_q50.cbm` — CatBoost `Quantile:alpha=0.50` (`log1p` target)
+- `model_q90.cbm` — CatBoost `Quantile:alpha=0.90` (`log1p` target)
+- `model_metadata.json` — feature order, calibration `q_hat_log1p`, provenance, library versions
+- `evaluation_metrics.json` — held-out test metrics (overall, cold-start, warm-history)
 
-```python
-from ml.predict import predict
-```
-
-Mock usage:
-
-```python
-response = predict(request, mode="mock")
-```
-
-Real usage:
-
-```python
-response = predict(request, mode="real")
-```
-
-## Single request
-
+## Real Mode Request Example (`contracts/ml_prediction.schema.json`)
 ```json
 {
-  "creator_id": "DEMO_CREATOR_A",
-  "item_id": "DEMO_ITEM_001",
-  "cutoff_date": "2026-01-10T00:00:00Z",
-  "history": []
-}
-```
-
-Timezone-aware ISO 8601 dates are required. The `history` array is optional in
-the provisional interface.
-
-## Single mock response
-
-```json
-{
-  "creator_id": "DEMO_CREATOR_A",
-  "item_id": "DEMO_ITEM_001",
-  "low_views": 1300,
-  "p50_views": 1600,
-  "high_views": 1920,
-  "historical_baseline": 1610,
-  "confidence": "high",
-  "model_version": "mock-v0.1.0",
-  "mock_metadata": {
-    "mode": "mock",
-    "is_synthetic": true,
-    "fixture_version": "fixture-v1",
-    "eligible_post_count": 5
-  },
-  "warnings": []
-}
-```
-
-## Batch behavior
-
-Provisional batch request:
-
-```json
-{
+  "schema_version": "1.0.0",
+  "as_of_date": "2018-04-22",
+  "target_metric": "views",
+  "interval_coverage": 0.8,
   "items": [
-    {
-      "creator_id": "DEMO_CREATOR_A",
-      "item_id": "DEMO_ITEM_001",
-      "cutoff_date": "2026-01-10T00:00:00Z",
-      "history": []
-    }
+    { "item_id": "item_001", "creator_id": "SomeChannel", "topic_tags": ["entertainment"] }
   ]
 }
 ```
 
-Provisional batch response:
+## Real Mode Guarantees
+- Lazy-loads verified artifacts from `artifacts/ml/`.
+- Never silently falls back to mock — raises `ModelNotReadyError` if artifacts are missing/invalid.
+- Enforces `as_of_date` cutoff (`target_observed_at <= as_of_date 23:59:59Z`) and excludes matching `item_id`.
+- Returns `is_mock: false`, `data_source: "trained_model"`, `model_name: "catboost_quantile_log1p"`, `model_version: "1.0.0"`.
+- Guarantees `0 <= predicted_views_low <= predicted_views_p50 <= predicted_views_high`.
+- Returns `lift_vs_baseline_pct: null` when `baseline_recent_avg_views == 0`.
+- Unknown / cold-start creators return `sample_size_posts: 0`, `baseline_recent_avg_views: 0`, `lift_vs_baseline_pct: null`, `confidence_level: "low"`.
 
-```json
-{
-  "predictions": [],
-  "mode": "mock",
-  "model_version": "mock-v0.1.0"
-}
-```
-
-The implementation preserves item order and rejects duplicate item IDs.
-Multiple items may reference the same creator.
-
-## Mock behavior
-
-Mock mode uses fixed fictional histories and NumPy empirical P10/P50/P90.
-It is deterministic and never uses real creator identity. Mock confidence
-categories are fixture-derived labels, not calibrated estimates.
-
-## Real behavior
-
-Real mode never falls back to mock. It raises `ModelNotReadyError` until an
-approved real inference provider is available.
-
-## Historical baseline
-
-The baseline is the arithmetic mean of views from the latest five eligible
-distinct historical posts:
-
-`baseline = sum(selected views) / selected post count`
-
-For fewer posts, all eligible posts are used. For zero eligible posts,
-`historical_baseline` is `null` and no zero substitution is used.
-
-Eligibility requires:
-
-- Matching creator for creator-specific history.
-- `published_at <= cutoff_date`.
-- `observed_at <= cutoff_date`.
-- Nonnegative views.
-- Unique post/item identifier.
-- Exclusion of the requested target item.
-
-## Prediction target
-
-Real prediction target pending verification with Member 1A. No fixed forecast
-horizon has been claimed.
-
-Mock predictions are provisional empirical fixture quantiles only.
-
-## Confidence
-
-Provisional categorical mock values are `low`, `medium`, or `high`.
-Numeric confidence is not returned.
-
-## Model version
-
-Mock model version: `mock-v0.1.0`.
-
-Real model version, provenance, target definition, and quantile metadata will
-be validated when the real artifact exists.
-
-## Dependencies
-
-- numpy
-- pandas
-- pyarrow
-- catboost
-- scikit-learn
-- scipy
-- pytest
-- jsonschema
-
-All are recorded in `ml/modeling/requirements.txt`. The repository root
-requirements file was not changed.
-
-## Test status
-
-- `python -m pytest ml/modeling/tests -q`: 38 passed.
-- `python -m ml.modeling.run demo`: completed successfully.
-- Demo output remains explicitly labeled synthetic.
-
-## Known contract differences
-
-- `contracts/ml_prediction.schema.json` is missing.
-- Provisional single and batch envelopes are not official.
-- Official cutoff field semantics, horizon, baseline nullability, and mock
-  metadata support require Member 2 confirmation.
-- The real provider is not implemented.
-
-## Outstanding blockers
-
-- Publish or provide `contracts/ml_prediction.schema.json`.
-- Verify real outcome measurement window with Member 1A.
-- Provide approved real model artifact and metadata.
+## Dependencies for Member 4 (`requirements.txt`)
+In addition to backend deps (`fastapi`, `uvicorn`, `pydantic`, `pytest`, `httpx`, `ortools`), real ML inference inside the backend container needs:
+- `catboost>=1.2`
+- `numpy>=2.0`
+- `pandas>=2.2`
+- `pyarrow>=18.0`
+- `jsonschema>=4.23`
