@@ -74,11 +74,11 @@ is excluded.
 
 Mock responses use deterministic fictional creator histories. Identical
 requests produce identical output. The provisional defaults are mean baseline,
-empirical 10th/50th/90th percentiles, and no calibrated numeric confidence.
+empirical P10/P50/P90 percentiles, and categorical fixture confidence.
 
 Mock output includes `mock_metadata.mode="mock"` and
-`mock_metadata.is_synthetic=true`. Confidence is `null`, not a real calibrated
-confidence score.
+`mock_metadata.is_synthetic=true`. Confidence is one of `low`, `medium`, or
+`high`; mock confidence is not a calibrated real-world confidence score.
 
 The official shared JSON contract is not currently available. Request and
 response examples under `ml/modeling/examples/` are therefore explicitly

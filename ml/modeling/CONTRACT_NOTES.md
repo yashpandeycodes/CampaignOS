@@ -126,4 +126,27 @@ The provisional response field names remain:
 - `warnings`
 
 These names are not official and must be reconciled with Member 2.
-The mock confidence field is `null` because no real calibration exists.
+The mock confidence field is categorical. Mock values are fixture-derived
+labels and are not calibrated real-world confidence estimates.
+
+## Phase 4 integration readiness
+
+The public callable is now:
+
+```python
+predict(request: dict, *, mode: str = "real") -> dict
+```
+
+Provisional single requests use `creator_id`, `item_id`, `cutoff_date`, and
+`history`. Provisional batch requests use `{"items":[...]}` and return
+`{"predictions":[...], "mode":"mock", "model_version":"mock-v0.1.0"}`.
+
+The historical baseline is the arithmetic mean of at most five latest eligible
+posts. Zero eligible posts return `null`, not zero.
+
+The mock P10/P50/P90 quantiles are empirical fixture values. Mock confidence
+is categorical fixture metadata: `low`, `medium`, or `high`.
+
+Official compatibility remains PENDING because
+`contracts/ml_prediction.schema.json` is absent. There is no official
+schema-validation PASS result.

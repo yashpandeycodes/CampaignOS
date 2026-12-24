@@ -5,12 +5,14 @@
   "p50_views": 1600,
   "high_views": 1920,
   "historical_baseline": 1610,
-  "confidence": null,
-  "model_version": "mock-1.0",
+  "confidence": "high",
+  "model_version": "mock-v0.1.0",
   "mock_metadata": {
     "mode": "mock",
     "is_synthetic": true,
-    "notice": "Fictional development output; not calibrated real-world confidence"
+    "fixture_version": "fixture-v1",
+    "eligible_post_count": 5,
+    "notice": "Fictional development output; fixture confidence is not calibrated real-world confidence"
   },
   "warnings": []
 }

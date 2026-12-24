@@ -8,7 +8,7 @@
     "p50_views_prediction": 1500,
     "high_views_prediction": 1900,
     "historical_baseline": 1400,
-    "confidence": null,
+    "confidence": "high",
     "model_version": "PROVISIONAL-UNTRAINED"
   },
   "notices": [

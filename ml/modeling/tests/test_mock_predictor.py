@@ -134,9 +134,9 @@ def test_unknown_mode():
 
 def test_model_version_and_mock_metadata():
     response = predict(request_for(), mode="mock")
-    assert response["model_version"] == "mock-1.0"
+    assert response["model_version"] == "mock-v0.1.0"
     assert response["mock_metadata"]["mode"] == "mock"
-    assert response["confidence"] is None
+    assert response["confidence"] in {"low", "medium", "high"}
 
 
 def test_import_does_not_train():

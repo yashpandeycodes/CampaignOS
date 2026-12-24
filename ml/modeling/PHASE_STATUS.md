@@ -310,3 +310,128 @@ No real model was trained. No final test outcome was opened.
 - Shared contract remains missing.
 - Real model artifact remains missing.
 - Trained P50 quantile models and measured confidence remain pending.
+
+## Phase 4 — Integration readiness
+
+Status: complete
+
+### Summary
+
+The public interface now supports deterministic mock mode and batch items.
+Real mode remains fail-fast and lazy. Historical baseline calculation is
+reusable, cutoff filtering excludes future publication and observation, and
+mock P10/P50/P90 outputs are fixed fixture values.
+
+No real model was trained. No fixed real forecast horizon was claimed.
+
+### Exact public callable
+
+```python
+def predict(request: dict, *, mode: str = "real") -> dict
+```
+
+Import:
+
+```python
+from ml.predict import predict
+```
+
+### Mock and batch behavior
+
+Single and batch mock calls are supported. Batch requests use `items`, preserve
+item order, preserve IDs exactly, and reject duplicate item IDs. A creator may
+have multiple distinct items.
+
+Mock quantiles are P10/P50/P90 empirical fixture quantiles. Confidence is
+categorical fixture metadata: `low`, `medium`, or `high`. It is not
+calibrated real-world confidence.
+
+The baseline is the arithmetic mean of the latest five eligible posts, or all
+available eligible posts if fewer exist. An empty history returns `null`.
+
+### Actual sample input
+
+```json
+{
+  "creator_id": "DEMO_CREATOR_A",
+  "item_id": "DEMO_ITEM_001",
+  "cutoff_date": "2026-01-10T00:00:00Z",
+  "history": []
+}
+```
+
+### Actual sample output
+
+```json
+{
+  "creator_id": "DEMO_CREATOR_A",
+  "item_id": "DEMO_ITEM_001",
+  "low_views": 1300,
+  "p50_views": 1600,
+  "high_views": 1920,
+  "historical_baseline": 1610,
+  "confidence": "high",
+  "model_version": "mock-v0.1.0"
+}
+```
+
+### Files created
+
+- `ml/modeling/tests/test_baseline.py`
+- `ml/modeling/tests/test_batch_prediction.py`
+- `ml/modeling/tests/test_cutoff.py`
+- `ml/modeling/examples/batch_prediction_request.json`
+- `ml/modeling/examples/batch_prediction_response.json`
+- `ml/modeling/reports/CONTRACT_COMPATIBILITY.md`
+- `ml/modeling/reports/MEMBER_2_HANDOVER.md`
+
+### Files modified
+
+- `ml/predict.py`
+- `ml/modeling/baseline.py`
+- `ml/modeling/contract_adapter.py`
+- `ml/modeling/mock_predictor.py`
+- `ml/modeling/tests/test_contract_adapter.py`
+- `ml/modeling/tests/test_mock_predictor.py`
+- `ml/modeling/tests/test_batch_prediction.py`
+- `ml/modeling/examples/prediction_response.json`
+- `ml/modeling/examples/prediction.example.json`
+- `ml/modeling/README.md`
+- `ml/modeling/CONTRACT_NOTES.md`
+- `ml/modeling/PHASE_STATUS.md`
+
+### Contract compatibility
+
+Official compatibility is PENDING. `contracts/ml_prediction.schema.json` is
+missing, so no official schema PASS claim is made.
+
+The compatibility report and Member 2 handover are in
+`ml/modeling/reports/`.
+
+### Test results
+
+- `python -m pytest ml/modeling/tests -q`: 38 passed.
+- `python -m ml.modeling.run demo`: completed successfully.
+- `python -m pip check`: no broken requirements.
+- No test failures or skipped tests.
+
+### Remaining dependencies
+
+- Member 2 must provide the shared schema and official protocol.
+- Member 1A must verify the real target measurement window.
+- A real trained artifact and validated real provider are pending.
+
+Real prediction target pending verification with Member 1A. No fixed forecast
+horizon has been claimed.
+
+### Recommended Git commit
+
+`feat(ml): prepare phase 4 prediction integration interface`
+
+### Beginner-friendly explanation
+
+Mock mode now behaves like a predictable software fixture: the same request,
+cutoff, and fixture always produce the same P10/P50/P90 and baseline. Real mode
+does not use that fixture; it stops clearly until a genuinely trained model
+artifact is approved and available. The public interface also supports several
+campaign items while keeping each creator and item ID separate.

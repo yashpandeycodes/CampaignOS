@@ -24,8 +24,8 @@ def valid_response():
         "p50_views": 1600,
         "high_views": 1920,
         "historical_baseline": 1610,
-        "confidence": None,
-        "model_version": "mock-1.0",
+        "confidence": "medium",
+        "model_version": "mock-v0.1.0",
     }
 
 
