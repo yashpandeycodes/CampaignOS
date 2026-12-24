@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Users } from "lucide-react";
+import { ChevronDown, Eye, Users } from "lucide-react";
 import {
   Badge,
+  Button,
   EmptyState,
   Panel,
   PanelContent,
@@ -12,7 +13,7 @@ import {
   PanelHeader,
   PanelTitle,
 } from "@/components/ui";
-import { formatInr, formatPercent } from "@/lib/formatters";
+import { formatInr, formatPercent, formatShortAlias, formatViewsCount } from "@/lib/formatters";
 import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
 import type { AllocationItem, CreatorProfile, SkippedCandidate } from "@/types/contracts";
 
@@ -22,6 +23,7 @@ export interface CreatorAllocationTableProps {
   creatorsById?: Readonly<Record<string, CreatorProfile>>;
   selectedCreatorId: string | null;
   onSelectCreator: (creatorId: string | null) => void;
+  onInspectCreator?: (creatorId: string) => void;
 }
 
 export function CreatorAllocationTable({
@@ -30,6 +32,7 @@ export function CreatorAllocationTable({
   creatorsById,
   selectedCreatorId,
   onSelectCreator,
+  onInspectCreator,
 }: CreatorAllocationTableProps) {
   const [skippedOpen, setSkippedOpen] = useState(false);
 
@@ -78,6 +81,9 @@ export function CreatorAllocationTable({
                     </th>
                     <th scope="col" className="px-3 py-2.5 text-right">
                       Budget share
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 text-right">
+                      Allocated forecast
                     </th>
                     <th scope="col" className="py-2.5 pl-4">
                       Selection reason
@@ -149,7 +155,10 @@ export function CreatorAllocationTable({
                         </td>
 
                         <td className="px-3 py-3.5 text-right tabular-nums font-medium text-foreground">
-                          {item.posts_allocated}
+                          {item.posts_allocated}{" "}
+                          <span className="text-xs font-normal text-muted-text">
+                            {item.posts_allocated === 1 ? "post" : "posts"}
+                          </span>
                         </td>
 
                         <td className="px-3 py-3.5 text-right">
@@ -180,6 +189,36 @@ export function CreatorAllocationTable({
                               style={{ width: `${shareClamped}%` }}
                             />
                           </div>
+                        </td>
+
+                        <td className="px-3 py-3.5 text-right">
+                          <div className="tabular-nums font-semibold text-foreground">
+                            p50 {formatViewsCount(item.expected_views.p50)}{" "}
+                            <span className="text-xs font-normal text-muted-text">views</span>
+                          </div>
+                          <div className="mt-0.5 tabular-nums text-[11px] text-muted-text">
+                            {formatViewsCount(item.expected_views.low)} –{" "}
+                            {formatViewsCount(item.expected_views.high)} views (
+                            {item.posts_allocated}{" "}
+                            {item.posts_allocated === 1 ? "post" : "posts"} allocated)
+                          </div>
+                          {onInspectCreator ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onSelectCreator(item.creator_id);
+                                onInspectCreator(item.creator_id);
+                              }}
+                              className={cn(
+                                "mt-1 inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[var(--radius-sm)] text-[11px] font-medium text-accent-hover hover:underline",
+                                FOCUS_RING_CLASS,
+                              )}
+                              aria-label={`Inspect forecast details for ${formatShortAlias(item.display_alias)} (${item.creator_id})`}
+                            >
+                              <Eye className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>Inspect</span>
+                            </button>
+                          ) : null}
                         </td>
 
                         <td className="max-w-xs py-3.5 pl-4 text-xs leading-relaxed text-secondary-text">
@@ -213,7 +252,7 @@ export function CreatorAllocationTable({
                           aria-pressed={isSelected}
                           onClick={() => onSelectCreator(isSelected ? null : item.creator_id)}
                           className={cn(
-                            "text-left font-medium text-foreground",
+                            "cursor-pointer rounded-[var(--radius-sm)] text-left font-medium text-foreground hover:underline",
                             FOCUS_RING_CLASS,
                           )}
                         >
@@ -284,7 +323,39 @@ export function CreatorAllocationTable({
                       </div>
                     </dl>
 
-                    <p className="mt-3 border-t border-border pt-2.5 text-xs leading-relaxed text-secondary-text">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-xs">
+                      <div>
+                        <span className="text-muted-text">
+                          Forecast ({item.posts_allocated}{" "}
+                          {item.posts_allocated === 1 ? "post" : "posts"} allocated):{" "}
+                        </span>
+                        <span className="tabular-nums font-semibold text-foreground">
+                          p50 {formatViewsCount(item.expected_views.p50)} views
+                        </span>{" "}
+                        <span className="tabular-nums text-muted-text">
+                          ({formatViewsCount(item.expected_views.low)} –{" "}
+                          {formatViewsCount(item.expected_views.high)} views)
+                        </span>
+                      </div>
+                      {onInspectCreator ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="shrink-0"
+                          leadingIcon={<Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                          onClick={() => {
+                            onSelectCreator(item.creator_id);
+                            onInspectCreator(item.creator_id);
+                          }}
+                          aria-label={`Inspect forecast details for ${formatShortAlias(item.display_alias)} (${item.creator_id})`}
+                        >
+                          Inspect
+                        </Button>
+                      ) : null}
+                    </div>
+
+                    <p className="mt-2.5 border-t border-border pt-2.5 text-xs leading-relaxed text-secondary-text">
                       {item.selection_reason}
                     </p>
                   </div>

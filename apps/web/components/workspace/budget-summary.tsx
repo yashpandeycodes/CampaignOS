@@ -37,6 +37,8 @@ export function BudgetSummary({
   }
 
   const allocatedPct =
+    Number.isFinite(allocation.budget_inr) &&
+    Number.isFinite(allocation.total_spend_inr) &&
     allocation.budget_inr > 0
       ? Math.min(100, Math.max(0, (allocation.total_spend_inr / allocation.budget_inr) * 100))
       : null;

@@ -11,7 +11,7 @@ import {
   PanelDescription,
   PanelHeader,
 } from "@/components/ui";
-import { formatIsoDate } from "@/lib/formatters";
+import { formatIsoDate, formatObjectiveLabel } from "@/lib/formatters";
 import type { DraftVerificationStatus } from "@/lib/hooks/use-campaign-intake";
 import type { CampaignPlanResponse } from "@/types/contracts";
 
@@ -97,7 +97,9 @@ export function DecisionOverview({
       <PanelContent className="space-y-4">
         {interpretedGoal ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="accent">Objective: {interpretedGoal.objective}</Badge>
+            <Badge variant="accent" title={`Contract objective: ${interpretedGoal.objective}`}>
+              Objective: {formatObjectiveLabel(interpretedGoal.objective)}
+            </Badge>
             {interpretedGoal.target_audience ? (
               <Badge variant="neutral">Audience: {interpretedGoal.target_audience}</Badge>
             ) : null}

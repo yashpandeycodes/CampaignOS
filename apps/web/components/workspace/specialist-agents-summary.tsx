@@ -40,8 +40,7 @@ export function SpecialistAgentsSummary({ recommendations }: SpecialistAgentsSum
           Specialist agent foundation
         </PanelTitle>
         <PanelDescription>
-          High-level signals returned by the three specialist agents for this draft. Detailed
-          evidence breakdowns and conflict inspection arrive in a later phase.
+          High-level signals returned by the three specialist agents for this draft.
         </PanelDescription>
       </PanelHeader>
 

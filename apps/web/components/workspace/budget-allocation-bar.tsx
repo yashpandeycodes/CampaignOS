@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
-import { formatInr, formatPercent } from "@/lib/formatters";
+import { formatInr, formatPercent, formatShortAlias } from "@/lib/formatters";
 import type { AllocationItem } from "@/types/contracts";
 
 const SEGMENT_COLORS = [
@@ -166,6 +166,8 @@ export function BudgetAllocationBar({
               <button
                 type="button"
                 aria-pressed={isSelected}
+                aria-label={`${seg.display_alias} · ${formatInr(seg.total_cost_inr)} (${formatPercent(seg.share_pct)})`}
+                title={seg.display_alias}
                 onClick={() => onSelectCreator(isSelected ? null : seg.creator_id)}
                 className={cn(
                   "flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-md)] border px-3 py-2 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
@@ -181,7 +183,7 @@ export function BudgetAllocationBar({
                     className={cn("h-2.5 w-2.5 shrink-0 rounded-full", seg.colorClass)}
                   />
                   <span className="min-w-0 truncate text-xs font-medium text-foreground">
-                    {seg.display_alias}
+                    {formatShortAlias(seg.display_alias)}
                   </span>
                 </span>
                 <span className="shrink-0 tabular-nums text-xs text-secondary-text">
