@@ -1,0 +1,19 @@
+{
+  "PROVISIONAL": true,
+  "contract_status": "Member 2 has not published contracts/ml_prediction.schema.json",
+  "conceptual_output": {
+    "creator_id": "EXAMPLE_ANONYMIZED_CREATOR",
+    "item_id": "EXAMPLE_ANONYMIZED_POST",
+    "low_views_prediction": 1200,
+    "p50_views_prediction": 1500,
+    "high_views_prediction": 1900,
+    "historical_baseline": 1400,
+    "confidence": "high",
+    "model_version": "PROVISIONAL-UNTRAINED"
+  },
+  "notices": [
+    "These names are conceptual placeholders, not final contract fields.",
+    "No model result or confidence value is represented here.",
+    "Synthetic and real mode must remain separate."
+  ]
+}
