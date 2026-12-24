@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import uuid
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from backend.app.api import creators, health, ml_debug, plans
 from backend.app.schemas.common import SCHEMA_VERSION
 from backend.app.schemas.errors import DomainError, ErrorBody, ErrorResponse
 from backend.app.services.llm_client import MockLLMClient
-from backend.app.services.ml_client import MockMLClient
+from backend.app.services.ml_client import MLClientProtocol, MockMLClient, RealMLClient
 from backend.app.services.optimizer import OrToolsBudgetOptimizer
 from backend.app.services.planner import PlannerService
 from backend.app.storage.memory_store import MemoryStore
@@ -27,18 +28,32 @@ def _request_id(request: Request) -> str:
     return getattr(request.state, "request_id", None) or f"req_{uuid.uuid4().hex[:12]}"
 
 
-def create_app(creators_path: Path | None = DEFAULT_CREATORS_PATH) -> FastAPI:
+def create_app(
+    creators_path: Path | None = DEFAULT_CREATORS_PATH,
+    ml_client: MLClientProtocol | None = None,
+) -> FastAPI:
     app = FastAPI(
         title="CampaignOS Backend API",
         version=SCHEMA_VERSION,
         description=(
-            "CampaignOS backend API using deterministic mock ML, mock LLM, "
-            "OR-Tools CP-SAT budget optimization, and synthetic anonymized creator data."
+            "CampaignOS backend API using Member 1 ML adapter (real or deterministic mock), "
+            "mock LLM, OR-Tools CP-SAT budget optimization, and synthetic anonymized creator data."
         ),
     )
 
     store = MemoryStore(creators_path=creators_path)
-    ml_client = MockMLClient(store=store)
+    if ml_client is None:
+        ml_mode = os.getenv("CAMPAIGNOS_ML_MODE", "mock").lower()
+        allow_fallback = os.getenv("CAMPAIGNOS_ML_ALLOW_MOCK_FALLBACK", "false").lower() == "true"
+        mock_ml = MockMLClient(store=store)
+        ml_client = (
+            RealMLClient(
+                fallback_client=mock_ml,
+                allow_mock_fallback=allow_fallback,
+            )
+            if ml_mode == "real"
+            else mock_ml
+        )
     llm_client = MockLLMClient()
     optimizer = OrToolsBudgetOptimizer()
     planner = PlannerService(
