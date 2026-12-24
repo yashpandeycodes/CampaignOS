@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0.0",
+  "as_of_date": "2026-06-01",
+  "target_metric": "views",
+  "interval_coverage": 0.8,
+  "items": [
+    {
+      "item_id": "cr_001_post_1",
+      "creator_id": "cr_001",
+      "topic_tags": ["skincare", "sunscreen", "tutorial"],
+      "content_format": "tutorial",
+      "post_index": 1
+    },
+    {
+      "item_id": "cr_001_post_2",
+      "creator_id": "cr_001",
+      "topic_tags": ["skincare", "sunscreen", "tutorial"],
+      "content_format": "tutorial",
+      "post_index": 2
+    }
+  ]
+}
