@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://campaignos.local/contracts/v1.0.0/campaign_plan.schema.json",
+  "title": "Campaign Plan Response (v1.0.0)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "plan_id",
+    "campaign_id",
+    "status",
+    "created_at",
+    "as_of_date",
+    "clarifying_questions",
+    "agent_recommendations",
+    "disagreements",
+    "metadata"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "plan_id": { "type": "string", "minLength": 1 },
+    "campaign_id": { "type": "string", "minLength": 1 },
+    "parent_plan_id": { "type": ["string", "null"] },
+    "status": { "type": "string", "enum": ["needs_clarification", "draft", "approved"] },
+    "created_at": { "type": "string", "format": "date-time" },
+    "approved_at": { "type": ["string", "null"], "format": "date-time" },
+    "as_of_date": { "type": "string", "format": "date" },
+    "interpreted_goal": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["summary", "inferred_topics", "target_audience", "avoided_topics", "objective"],
+      "properties": {
+        "summary": { "type": "string", "minLength": 1 },
+        "inferred_topics": { "type": "array", "items": { "type": "string" } },
+        "target_audience": { "type": ["string", "null"] },
+        "avoided_topics": { "type": "array", "items": { "type": "string" } },
+        "objective": { "type": "string", "enum": ["views", "engagement", "balanced"] }
+      }
+    },
+    "clarifying_questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["question_id", "field_target", "question", "why_it_matters"],
+        "properties": {
+          "question_id": { "type": "string", "minLength": 1 },
+          "field_target": { "type": "string", "enum": ["goal_text", "budget_inr", "constraint", "other"] },
+          "question": { "type": "string", "minLength": 1 },
+          "why_it_matters": { "type": "string", "minLength": 1 },
+          "options": { "type": "array", "items": { "type": "string" }, "default": [] }
+        }
+      }
+    },
+    "allocation": {
+      "anyOf": [
+        { "$ref": "allocation.schema.json" },
+        { "type": "null" }
+      ]
+    },
+    "agent_recommendations": {
+      "type": "array",
+      "items": { "$ref": "agent_evidence.schema.json#/$defs/AgentRecommendation" }
+    },
+    "disagreements": {
+      "type": "array",
+      "items": { "$ref": "agent_evidence.schema.json#/$defs/DisagreementRecord" }
+    },
+    "plan_explanation": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["headline", "why_this_plan", "what_could_prove_it_wrong", "simulated_data_notice"],
+      "properties": {
+        "headline": { "type": "string", "minLength": 1 },
+        "why_this_plan": { "type": "array", "items": { "type": "string" } },
+        "what_could_prove_it_wrong": { "type": "array", "items": { "type": "string" } },
+        "simulated_data_notice": { "type": "string", "minLength": 1 }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ml_model_name",
+        "ml_model_version",
+        "ml_is_mock",
+        "llm_provider",
+        "llm_is_mock",
+        "data_contains_simulated_fields"
+      ],
+      "properties": {
+        "ml_model_name": { "type": "string" },
+        "ml_model_version": { "type": "string" },
+        "ml_is_mock": { "type": "boolean" },
+        "llm_provider": { "type": "string" },
+        "llm_is_mock": { "type": "boolean" },
+        "data_contains_simulated_fields": { "type": "boolean" }
+      }
+    }
+  }
+}
