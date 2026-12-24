@@ -308,7 +308,11 @@ class PlannerService:
         budget_inr = request.budget_inr if request.budget_inr is not None else ctx.budget_inr
 
         for ans in request.answers:
-            if ans.question_id == "q_goal" and not goal_text:
+            if (
+                ans.question_id == "q_goal"
+                and request.goal_text is None
+                and (not goal_text or len(goal_text.strip()) < 5)
+            ):
                 goal_text = ans.answer
             elif ans.question_id == "q_budget" and budget_inr is None:
                 parsed = self._llm_client.parse_goal(ans.answer, None)
