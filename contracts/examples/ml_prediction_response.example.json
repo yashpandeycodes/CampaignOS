@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0.0",
+  "model_name": "mock_stub",
+  "model_version": "0.1.0-stub",
+  "is_mock": true,
+  "interval_coverage": 0.8,
+  "predictions": [
+    {
+      "item_id": "cr_001_post_1",
+      "creator_id": "cr_001",
+      "predicted_views_low": 36000,
+      "predicted_views_p50": 51000,
+      "predicted_views_high": 69000,
+      "predicted_engagement_rate": 0.052,
+      "baseline_recent_avg_views": 48500,
+      "lift_vs_baseline_pct": 5.15,
+      "confidence_level": "medium",
+      "sample_size_posts": 18,
+      "uncertainty_reason": "Mock stub estimate — pending Member 1 trained model.",
+      "key_drivers": ["mock_median_anchor", "mock_topic_match"],
+      "data_source": "mock_stub"
+    },
+    {
+      "item_id": "cr_001_post_2",
+      "creator_id": "cr_001",
+      "predicted_views_low": 34000,
+      "predicted_views_p50": 48500,
+      "predicted_views_high": 66000,
+      "predicted_engagement_rate": 0.05,
+      "baseline_recent_avg_views": 48500,
+      "lift_vs_baseline_pct": 0.0,
+      "confidence_level": "medium",
+      "sample_size_posts": 18,
+      "uncertainty_reason": "Mock stub estimate — pending Member 1 trained model.",
+      "key_drivers": ["mock_median_anchor", "mock_repeat_post_decay"],
+      "data_source": "mock_stub"
+    }
+  ]
+}
