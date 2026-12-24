@@ -14,7 +14,7 @@ from backend.app.schemas.common import SCHEMA_VERSION
 from backend.app.schemas.errors import DomainError, ErrorBody, ErrorResponse
 from backend.app.services.llm_client import MockLLMClient
 from backend.app.services.ml_client import MockMLClient
-from backend.app.services.optimizer import MockHeuristicOptimizer
+from backend.app.services.optimizer import OrToolsBudgetOptimizer
 from backend.app.services.planner import PlannerService
 from backend.app.storage.memory_store import MemoryStore
 
@@ -32,15 +32,15 @@ def create_app(creators_path: Path | None = DEFAULT_CREATORS_PATH) -> FastAPI:
         title="CampaignOS Backend API",
         version=SCHEMA_VERSION,
         description=(
-            "Phase 1 backend foundation using deterministic mock ML, mock LLM, "
-            "mock heuristic allocation, and synthetic anonymized creator data."
+            "CampaignOS backend API using deterministic mock ML, mock LLM, "
+            "OR-Tools CP-SAT budget optimization, and synthetic anonymized creator data."
         ),
     )
 
     store = MemoryStore(creators_path=creators_path)
     ml_client = MockMLClient(store=store)
     llm_client = MockLLMClient()
-    optimizer = MockHeuristicOptimizer()
+    optimizer = OrToolsBudgetOptimizer()
     planner = PlannerService(
         store=store,
         ml_client=ml_client,

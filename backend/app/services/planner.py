@@ -5,12 +5,11 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime, timezone
 
-from backend.app.agents.base import (
-    MockCampaignAuditorAgent,
-    MockInfluencerIntelAgent,
-    MockTrendScoutAgent,
-    resolve_mock_disagreements,
-)
+from backend.app.agents.base import TopicTimeBucket
+from backend.app.agents.campaign_auditor import CampaignAuditorAgent
+from backend.app.agents.influencer_intel import InfluencerIntelAgent
+from backend.app.agents.resolver import resolve_agent_disagreements
+from backend.app.agents.trend_scout import TrendScoutAgent
 from backend.app.schemas.campaign import (
     CampaignPlanRequest,
     PlanApproveRequest,
@@ -31,7 +30,7 @@ from backend.app.schemas.plan import (
 )
 from backend.app.services.llm_client import LLMClientProtocol
 from backend.app.services.ml_client import MLClientProtocol
-from backend.app.services.optimizer import MockHeuristicOptimizer
+from backend.app.services.optimizer import BudgetOptimizerProtocol
 from backend.app.storage.memory_store import MemoryStore, PlanContext
 
 DEFAULT_AS_OF_DATE = date(2026, 6, 1)
@@ -53,15 +52,14 @@ class PlannerService:
         store: MemoryStore,
         ml_client: MLClientProtocol,
         llm_client: LLMClientProtocol,
-        optimizer: MockHeuristicOptimizer,
+        optimizer: BudgetOptimizerProtocol,
+        topic_time_buckets: dict[str, list[TopicTimeBucket]] | None = None,
     ) -> None:
         self._store = store
         self._ml_client = ml_client
         self._llm_client = llm_client
         self._optimizer = optimizer
-        self._trend_agent = MockTrendScoutAgent()
-        self._intel_agent = MockInfluencerIntelAgent()
-        self._auditor_agent = MockCampaignAuditorAgent()
+        self._topic_time_buckets = topic_time_buckets
 
     def _build_metadata(self, contains_simulated: bool) -> PlanMetadata:
         return PlanMetadata(
@@ -150,15 +148,23 @@ class PlannerService:
             post_predictions.setdefault(pred.creator_id, []).append(pred)
             first_pred_by_creator.setdefault(pred.creator_id, pred)
 
+        trend_agent = TrendScoutAgent(
+            topic_time_buckets=self._topic_time_buckets,
+            as_of_date=as_of_date,
+            time_series_source="simulated" if self._topic_time_buckets else "mock_stub",
+        )
+        intel_agent = InfluencerIntelAgent(as_of_date=as_of_date)
+        auditor_agent = CampaignAuditorAgent(as_of_date=as_of_date)
+
         recommendations = [
-            *self._trend_agent.evaluate(creators, first_pred_by_creator, interpreted.inferred_topics),
-            *self._intel_agent.evaluate(creators, first_pred_by_creator, interpreted.inferred_topics),
-            *self._auditor_agent.evaluate(creators, first_pred_by_creator, interpreted.inferred_topics),
+            *trend_agent.evaluate(creators, first_pred_by_creator, interpreted.inferred_topics),
+            *intel_agent.evaluate(creators, first_pred_by_creator, interpreted.inferred_topics),
+            *auditor_agent.evaluate(creators, first_pred_by_creator, interpreted.inferred_topics),
         ]
 
-        # Identify auditor-flagged creators before allocation so mock heuristic holds them out
+        # Identify auditor-flagged creators before allocation so optimizer holds them out
         # unless explicitly pinned by the manager.
-        prelim_disagreements, held_out = resolve_mock_disagreements(
+        prelim_disagreements, held_out = resolve_agent_disagreements(
             recommendations, allocated_creator_ids=set()
         )
         allocation = self._optimizer.optimize(
@@ -167,9 +173,10 @@ class PlannerService:
             post_predictions=post_predictions,
             constraints=constraints,
             held_out_creator_ids=held_out,
+            objective=interpreted.objective,
         )
         allocated_ids = {item.creator_id for item in allocation.allocations}
-        disagreements, _ = resolve_mock_disagreements(
+        disagreements, _ = resolve_agent_disagreements(
             recommendations, allocated_creator_ids=allocated_ids
         )
         if not disagreements and prelim_disagreements:

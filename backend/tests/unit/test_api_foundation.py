@@ -20,7 +20,7 @@ def test_health_endpoint() -> None:
     assert body["schema_version"] == "1.0.0"
     assert body["ml_mode"] == "mock"
     assert body["llm_mode"] == "mock"
-    assert body["optimizer_mode"] == "mock_heuristic"
+    assert body["optimizer_mode"] == "ortools"
     assert body["creator_data_source"] == "simulated"
 
 

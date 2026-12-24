@@ -25,6 +25,6 @@ def health_check(request: Request) -> HealthResponse:
         schema_version=SCHEMA_VERSION,
         ml_mode="mock" if ml_client.is_mock else "live",
         llm_mode="mock" if llm_client.is_mock else "live",
-        optimizer_mode="mock_heuristic",
+        optimizer_mode="ortools",
         creator_data_source=source,  # type: ignore[arg-type]
     )
