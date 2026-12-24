@@ -87,16 +87,37 @@ def _validate_official_schema(payload: dict, section: str) -> None:
     validator_cls(schema, resolver=resolver).validate(payload)
 
 
-def validate_request(request: dict) -> dict:
+def validate_official_request(request: dict) -> dict:
     if not isinstance(request, dict):
         raise InvalidPredictionRequest("Prediction request must be a JSON object")
-
     if CONTRACT_PATH.is_file():
         try:
             _validate_official_schema(request, "request")
         except jsonschema.ValidationError as exc:
             raise InvalidPredictionRequest(_validation_message(exc)) from exc
-        return request
+    return request
+
+
+def validate_official_response(response: dict) -> dict:
+    if not isinstance(response, dict):
+        raise ValueError("Prediction response must be a JSON object")
+    if CONTRACT_PATH.is_file():
+        try:
+            _validate_official_schema(response, "response")
+        except jsonschema.ValidationError as exc:
+            raise ValueError(
+                "Official response contract validation failed: "
+                + _validation_message(exc)
+            ) from exc
+    return response
+
+
+def validate_request(request: dict) -> dict:
+    if not isinstance(request, dict):
+        raise InvalidPredictionRequest("Prediction request must be a JSON object")
+
+    if "as_of_date" in request and "cutoff_date" not in request and CONTRACT_PATH.is_file():
+        return validate_official_request(request)
 
     missing = {"creator_id", "item_id", "cutoff_date"} - request.keys()
     if missing:
@@ -175,15 +196,8 @@ def validate_response(response: dict) -> dict:
     if not isinstance(response, dict):
         raise ValueError("Prediction response must be a JSON object")
 
-    if CONTRACT_PATH.is_file():
-        try:
-            _validate_official_schema(response, "response")
-        except jsonschema.ValidationError as exc:
-            raise ValueError(
-                "Official response contract validation failed: "
-                + _validation_message(exc)
-            ) from exc
-        return response
+    if "predictions" in response and "schema_version" in response and CONTRACT_PATH.is_file():
+        return validate_official_response(response)
 
     required = {
         "creator_id",
