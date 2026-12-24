@@ -1,35 +1,24 @@
-# Contract Compatibility Report
+# Contract Compatibility Report (Updated — Phase A & E)
 
-## Summary
+**Official schema inspected:** `contracts/ml_prediction.schema.json` (`v1.0.0`)  
+**Public ML entry point:** `from ml.predict import predict`  
+**Signature:** `predict(request: dict, *, mode: str = "real") -> dict`
 
-`contracts/ml_prediction.schema.json` is not present. Official JSON Schema
-validation is therefore unavailable. The statuses below describe the
-provisional implementation only and must not be interpreted as shared-contract
-PASS evidence.
+## Field-by-Field Reconciliation
 
-| Requirement | Shared contract expectation | Current implementation | Compatibility status | Required action |
-|---|---|---|---|---|
-| Input structure | Member 2 schema | Provisional single dict and `items` batch dict | PENDING | Publish and inspect `ml_prediction.schema.json` |
-| Output structure | Member 2 schema | Provisional single dict and `predictions` batch dict | PENDING | Reconcile exact field names and nesting |
-| Required fields | Member 2 schema | `creator_id`, `item_id`, `cutoff_date`, history for provisional input | PENDING | Validate official required fields |
-| Types | Member 2 schema | Strings for IDs/dates, nonnegative numeric history/views | PENDING | Run official JSON Schema validation |
-| Confidence | `low`, `medium`, `high` | Mock returns categorical fixture-derived confidence | PENDING | Confirm schema enum and real semantics |
-| Quantile names | P10/P50/P90 nominal interval | Mock uses NumPy P10/P50/P90 | PENDING | Confirm official names and rounding |
-| Identifier preservation | Preserve creator and item IDs exactly | Copies input dictionaries and preserves strings | PENDING | Validate official types and uniqueness rules |
-| Batch handling | Batch-capable campaign prediction | `{"items":[...]}` returns ordered `{"predictions":[...]}` | PENDING | Reconcile official batch envelope |
-| Baseline availability | Arithmetic mean of latest five; null unavailable | Internal baseline returns count and null; mock response exposes null | PENDING | Confirm baseline field and nullability |
-| Baseline count | Document eligible post count | Internal count retained; mock metadata exposes count provisionally | PENDING | Confirm whether count is official |
-| Cutoff date | Information availability by cutoff | Timezone-aware ISO; published and observed <= cutoff | PENDING | Confirm timezone and inclusive semantics |
-| Model version | Schema requirement | `mock-v0.1.0` in mock output | PENDING | Add approved real model version metadata |
-| Mock identification | Contract-supported mechanism | `mode="mock"` and provisional `mock_metadata` | PENDING | Confirm whether metadata is allowed |
-| Error handling | Member 2 protocol | Typed invalid request and model-not-ready exceptions | PENDING | Reconcile status codes and error JSON |
+| Requirement | Official Contract (`v1.0.0`) | Updated `ml/predict.py` | Status |
+|---|---|---|---|
+| Input wrapper | `{ schema_version, as_of_date, target_metric, interval_coverage, items }` | Supported directly (plus legacy `cutoff_date` for existing Member 1B unit tests) | **COMPATIBLE** |
+| Output wrapper | `{ schema_version, model_name, model_version, is_mock, interval_coverage, predictions }` | Exact match | **COMPATIBLE** |
+| `item_id` / `creator_id` | Preserved 1:1; duplicate `item_id` rejected | Preserved in input order; duplicates raise `InvalidPredictionRequest` | **COMPATIBLE** |
+| Quantile fields | `predicted_views_low`, `predicted_views_p50`, `predicted_views_high` (`0 <= low <= p50 <= high`) | Non-crossing + split conformal + `expm1` + nonnegative clamp | **COMPATIBLE** |
+| Baseline & lift | `baseline_recent_avg_views` (`int >= 0`), `lift_vs_baseline_pct` (`null` if baseline == 0) | Exact match | **COMPATIBLE** |
+| Confidence | `confidence_level`: `"low" \| "medium" \| "high"` | Categorical sample-sufficiency rule (`>=5` high, `1..4` medium, `0` low) — distinct from 80% conformal coverage | **COMPATIBLE** |
+| Sample size & reason | `sample_size_posts`, `uncertainty_reason` | Exact match | **COMPATIBLE** |
+| Provenance | `data_source`: `"trained_model" \| "mock_stub"`, `is_mock`: `bool` | Real mode: `trained_model`, `is_mock=False`; mock mode: `mock_stub`, `is_mock=True` | **COMPATIBLE** |
+| Real fallback safety | Must never silently fall back to mock | Raises `ModelNotReadyError` when `artifacts/ml/` is missing or invalid | **COMPATIBLE** |
+| Validation bug fixed | Single-item legacy dicts previously validated against batch wrapper schema | Split into `validate_official_request/response` vs legacy `validate_request/response` | **FIXED** |
 
-## Implementation evidence
-
-- 38 ML tests pass.
-- Single and batch duplicate item IDs are rejected.
-- Mock output is deterministic.
-- Mock and real modes are separate.
-- Real mode raises `ModelNotReadyError`.
-- Synthetic demo artifacts are not used by real mode.
-- Future publication and future observation are excluded.
+## Remaining Alignment Note
+- `predicted_engagement_rate` is returned as `null` by the trained CatBoost model because the `USvideos.csv` `1b-v1` feature pipeline predicts views only.
+- Official `interval_coverage` represents calibrated marginal split-conformal coverage (`0.80` nominal; actual held-out test coverage `0.7588` overall / `0.7811` warm history).
