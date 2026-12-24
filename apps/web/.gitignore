@@ -1,0 +1,17 @@
+# Frontend-local ignore rules for apps/web/
+# Root .gitignore remains untouched per team ownership boundaries.
+
+node_modules/
+.next/
+out/
+dist/
+coverage/
+tsconfig.tsbuildinfo
+*.tsbuildinfo
+.env
+.env.local
+.env.*.local
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
