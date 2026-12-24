@@ -1,0 +1,14 @@
+{
+  "synthetic": false,
+  "schema_version": "1b-v1",
+  "source": "Trending YouTube Video Statistics (USvideos.csv mirror: github.com/bfeldhau/CS620Project, originally Kaggle)",
+  "target_definition": "Cumulative views at earliest observed trending_date snapshot (within 30 days after publish_time, UTC)",
+  "dataset_fingerprint": "09b4eb71295752705e472ebefeac9d2afab4177b7a818af795dea62744a48eb2",
+  "reviewed": true,
+  "split_counts": {
+    "train": 3437,
+    "validation": 682,
+    "calibration": 576,
+    "test": 821
+  }
+}
