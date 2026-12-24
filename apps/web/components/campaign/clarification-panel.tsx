@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useRef, type FormEvent, type KeyboardEvent, type RefObject } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { useId, useRef, type FormEvent, type KeyboardEvent } from "react";
+import { ArrowLeft, ArrowRight, RotateCw } from "lucide-react";
+import type { ComposerStatusNotice } from "@/components/campaign/brief-composer";
 import {
   Alert,
   Badge,
@@ -12,60 +13,65 @@ import {
   PanelFooter,
   Textarea,
 } from "@/components/ui";
+import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
+import type { ClarifyingQuestion } from "@/types/contracts";
+
+const FIELD_TARGET_LABELS: Record<ClarifyingQuestion["field_target"], string> = {
+  goal_text: "Goal",
+  budget_inr: "Budget",
+  constraint: "Constraints",
+  other: "Detail",
+};
 
 export interface ClarificationPanelProps {
+  planId: string;
   originalBrief: string;
-  question: string;
-  helperText?: string;
-  answer: string;
-  onAnswerChange: (nextValue: string) => void;
-  onSubmitAnswer: () => void;
+  questions: readonly ClarifyingQuestion[];
+  answers: Record<string, string>;
+  onAnswerChange: (questionId: string, nextValue: string) => void;
+  onSubmitAnswers: () => void;
   onEditBrief: () => void;
-  answerTextareaRef?: RefObject<HTMLTextAreaElement | null>;
+  onRetryHealth?: () => void;
+  registerTextareaRef?: (questionId: string, node: HTMLTextAreaElement | null) => void;
   isSubmitting?: boolean;
   integrationAvailable?: boolean;
-  validationError?: string | null;
+  validationErrors?: Record<string, string>;
   errorMessage?: string | null;
-  unavailableNotice?: string;
+  errorRequestId?: string | null;
+  statusNotice?: ComposerStatusNotice | null;
 }
 
 export function ClarificationPanel({
+  planId,
   originalBrief,
-  question,
-  helperText,
-  answer,
+  questions,
+  answers,
   onAnswerChange,
-  onSubmitAnswer,
+  onSubmitAnswers,
   onEditBrief,
-  answerTextareaRef,
+  onRetryHealth,
+  registerTextareaRef,
   isSubmitting = false,
   integrationAvailable = false,
-  validationError = null,
+  validationErrors = {},
   errorMessage = null,
-  unavailableNotice = "Clarification submission is not connected yet. You can review or edit your campaign brief while workspace integration is pending.",
+  errorRequestId = null,
+  statusNotice = null,
 }: ClarificationPanelProps) {
-  const answerId = useId();
-  const questionId = useId();
-  const errorId = useId();
+  const baseId = useId();
   const formRef = useRef<HTMLFormElement>(null);
 
-  const trimmedLength = answer.trim().length;
-  const isWhitespaceOnly = answer.length > 0 && trimmedLength === 0;
-  const effectiveValidationError =
-    validationError ??
-    (isWhitespaceOnly ? "Please provide an answer rather than spaces only." : null);
-  const canSubmit = integrationAvailable && trimmedLength > 0 && !isSubmitting;
-
-  const describedBy = [questionId, effectiveValidationError ? errorId : null]
-    .filter(Boolean)
-    .join(" ");
+  const allAnswered =
+    questions.length > 0 &&
+    questions.every((q) => (answers[q.question_id] ?? "").trim().length > 0);
+  const canSubmit = integrationAvailable && allAnswered && !isSubmitting;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSubmitting) {
       return;
     }
-    onSubmitAnswer();
+    onSubmitAnswers();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -107,57 +113,153 @@ export function ClarificationPanel({
 
           <Divider />
 
-          {/* Backend-provided clarification request */}
-          <div className="space-y-2">
-            <Badge variant="info" dot>
-              Clarification requested
-            </Badge>
-            <h2 id={questionId} className="font-heading text-base font-semibold text-foreground">
-              {question}
-            </h2>
-            {helperText ? (
-              <p className="text-sm leading-relaxed text-secondary-text">{helperText}</p>
-            ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="info" dot>
+                Clarification needed
+              </Badge>
+              {questions.length > 1 ? (
+                <Badge variant="neutral">{questions.length} questions</Badge>
+              ) : null}
+            </div>
+            <span className="font-mono text-xs text-muted-text">{planId}</span>
           </div>
 
-          <div className="space-y-2">
-            <label htmlFor={answerId} className="block text-xs font-medium text-muted-text">
-              Your answer
-            </label>
-            <Textarea
-              ref={answerTextareaRef}
-              id={answerId}
-              value={answer}
-              onChange={(event) => onAnswerChange(event.target.value)}
-              onKeyDown={handleKeyDown}
-              rows={3}
-              disabled={isSubmitting}
-              invalid={Boolean(effectiveValidationError)}
-              aria-describedby={describedBy}
-              placeholder="Share the detail that should guide the plan..."
-            />
-            <p className="text-xs text-muted-text">
-              Press <kbd className="rounded border border-border bg-subtle px-1 py-0.5 font-mono text-[11px]">Enter</kbd> for a new line ·{" "}
-              <kbd className="rounded border border-border bg-subtle px-1 py-0.5 font-mono text-[11px]">Ctrl/Cmd + Enter</kbd> to submit
-            </p>
+          <div className="space-y-5">
+            {questions.map((item, index) => {
+              const answer = answers[item.question_id] ?? "";
+              const isWhitespaceOnly = answer.length > 0 && answer.trim().length === 0;
+              const fieldError =
+                validationErrors[item.question_id] ??
+                (isWhitespaceOnly ? "Please provide an answer rather than spaces only." : null);
 
-            {effectiveValidationError ? (
-              <p id={errorId} role="alert" className="text-xs font-medium text-destructive-text">
-                {effectiveValidationError}
-              </p>
-            ) : null}
+              const questionHeadingId = `${baseId}-q-${item.question_id}`;
+              const inputId = `${baseId}-input-${item.question_id}`;
+              const errorId = `${baseId}-err-${item.question_id}`;
+              const options = item.options ?? [];
+
+              return (
+                <div key={item.question_id} className="space-y-3">
+                  {index > 0 ? <Divider /> : null}
+
+                  <div className="space-y-1.5">
+                    <Badge variant="neutral" size="sm">
+                      {FIELD_TARGET_LABELS[item.field_target]}
+                    </Badge>
+                    <h2
+                      id={questionHeadingId}
+                      className="font-heading text-base font-semibold text-foreground"
+                    >
+                      {item.question}
+                    </h2>
+                    <p className="text-sm leading-relaxed text-secondary-text">
+                      {item.why_it_matters}
+                    </p>
+                  </div>
+
+                  {options.length > 0 ? (
+                    <div
+                      role="group"
+                      aria-label="Suggested options"
+                      className="flex flex-wrap gap-2"
+                    >
+                      {options.map((option) => {
+                        const selected = answer.trim() === option;
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            disabled={isSubmitting}
+                            aria-pressed={selected}
+                            onClick={() => onAnswerChange(item.question_id, option)}
+                            className={cn(
+                              "cursor-pointer rounded-[var(--radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-60",
+                              FOCUS_RING_CLASS,
+                              selected
+                                ? "border-accent-border bg-selected text-accent-hover"
+                                : "border-border bg-surface text-foreground hover:bg-hover",
+                            )}
+                          >
+                            {option}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+
+                  <div className="space-y-1.5">
+                    <label htmlFor={inputId} className="block text-xs font-medium text-muted-text">
+                      Your answer
+                    </label>
+                    <Textarea
+                      ref={(node) => registerTextareaRef?.(item.question_id, node)}
+                      id={inputId}
+                      value={answer}
+                      onChange={(event) => onAnswerChange(item.question_id, event.target.value)}
+                      onKeyDown={handleKeyDown}
+                      rows={questions.length > 1 ? 2 : 3}
+                      disabled={isSubmitting}
+                      invalid={Boolean(fieldError)}
+                      aria-describedby={[questionHeadingId, fieldError ? errorId : null]
+                        .filter(Boolean)
+                        .join(" ")}
+                      placeholder="Share the detail that should guide the plan..."
+                    />
+                    {fieldError ? (
+                      <p id={errorId} role="alert" className="text-xs font-medium text-destructive-text">
+                        {fieldError}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
           </div>
+
+          <p className="text-xs text-muted-text">
+            Press{" "}
+            <kbd className="rounded border border-border bg-subtle px-1 py-0.5 font-mono text-[11px]">
+              Enter
+            </kbd>{" "}
+            for a new line ·{" "}
+            <kbd className="rounded border border-border bg-subtle px-1 py-0.5 font-mono text-[11px]">
+              Ctrl/Cmd + Enter
+            </kbd>{" "}
+            to submit
+          </p>
 
           {errorMessage ? (
             <Alert
               variant="destructive"
               title="Could not submit clarification"
               description={errorMessage}
-            />
+            >
+              {errorRequestId ? (
+                <p className="mt-1 font-mono text-xs text-muted-text">
+                  Request ID: {errorRequestId}
+                </p>
+              ) : null}
+            </Alert>
           ) : null}
 
-          {!integrationAvailable ? (
-            <Alert variant="info" description={unavailableNotice} />
+          {statusNotice ? (
+            <Alert
+              variant={statusNotice.variant}
+              description={statusNotice.message}
+              action={
+                statusNotice.canRetry && onRetryHealth ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={onRetryHealth}
+                    leadingIcon={<RotateCw className="h-3.5 w-3.5" aria-hidden="true" />}
+                  >
+                    Retry connection
+                  </Button>
+                ) : null
+              }
+            />
           ) : null}
         </PanelContent>
 
@@ -182,7 +284,7 @@ export function ClarificationPanel({
             trailingIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
             className="w-full sm:w-auto"
           >
-            Continue
+            {isSubmitting ? "Updating plan…" : "Continue"}
           </Button>
         </PanelFooter>
       </Panel>

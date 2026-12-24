@@ -1,20 +1,37 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ClarificationPanel } from "@/components/campaign";
+import type { ClarifyingQuestion } from "@/types/contracts";
 
 describe("ClarificationPanel", () => {
-  const baseBrief = "We have ₹5 lakh to reach young fitness enthusiasts.";
-  const baseQuestion = "Do you prefer regional creators or pan-India creators?";
+  const baseBrief = "Launching a sunscreen for college students.";
+  const questions: ClarifyingQuestion[] = [
+    {
+      question_id: "q_budget",
+      field_target: "budget_inr",
+      question: "What is your total campaign budget in INR?",
+      why_it_matters: "Budget is required to compute a valid spending plan.",
+      options: ["₹5 lakh", "₹10 lakh"],
+    },
+    {
+      question_id: "q_constraint",
+      field_target: "constraint",
+      question: "Any creator tiers or formats to avoid?",
+      why_it_matters: "Constraints narrow down candidate selection.",
+      options: [],
+    },
+  ];
 
-  it("renders the preserved brief distinctly from the backend-provided question", () => {
+  it("renders preserved brief, multiple questions, rationale, and optional quick options", () => {
+    const onAnswerChange = vi.fn();
     render(
       <ClarificationPanel
+        planId="plan_clarify_1"
         originalBrief={baseBrief}
-        question={baseQuestion}
-        helperText="Optional context for regional targeting."
-        answer=""
-        onAnswerChange={vi.fn()}
-        onSubmitAnswer={vi.fn()}
+        questions={questions}
+        answers={{}}
+        onAnswerChange={onAnswerChange}
+        onSubmitAnswers={vi.fn()}
         onEditBrief={vi.fn()}
         integrationAvailable
       />,
@@ -22,21 +39,30 @@ describe("ClarificationPanel", () => {
 
     expect(screen.getByText("Your campaign brief")).toBeInTheDocument();
     expect(screen.getByText(baseBrief)).toBeInTheDocument();
-    expect(screen.getByText("Clarification requested")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: baseQuestion })).toBeInTheDocument();
-    expect(screen.getByText("Optional context for regional targeting.")).toBeInTheDocument();
+    expect(screen.getByText("2 questions")).toBeInTheDocument();
+    expect(screen.getByText("plan_clarify_1")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "What is your total campaign budget in INR?" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Any creator tiers or formats to avoid?" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "₹10 lakh" }));
+    expect(onAnswerChange).toHaveBeenCalledWith("q_budget", "₹10 lakh");
   });
 
   it("validates whitespace-only answers and disables submit when integration is unavailable", () => {
-    const onSubmitAnswer = vi.fn();
+    const onSubmitAnswers = vi.fn();
     const { rerender } = render(
       <ClarificationPanel
+        planId="plan_clarify_1"
         originalBrief={baseBrief}
-        question={baseQuestion}
-        answer="   "
+        questions={[questions[0]!]}
+        answers={{ q_budget: "   " }}
         onAnswerChange={vi.fn()}
-        onSubmitAnswer={onSubmitAnswer}
+        onSubmitAnswers={onSubmitAnswers}
         onEditBrief={vi.fn()}
         integrationAvailable
       />,
@@ -50,50 +76,52 @@ describe("ClarificationPanel", () => {
 
     rerender(
       <ClarificationPanel
+        planId="plan_clarify_1"
         originalBrief={baseBrief}
-        question={baseQuestion}
-        answer="Pan-India Hindi and English creators."
+        questions={[questions[0]!]}
+        answers={{ q_budget: "10 lakh" }}
         onAnswerChange={vi.fn()}
-        onSubmitAnswer={onSubmitAnswer}
+        onSubmitAnswers={onSubmitAnswers}
         onEditBrief={vi.fn()}
         integrationAvailable={false}
+        statusNotice={{
+          variant: "destructive",
+          message: "Backend offline.",
+        }}
       />,
     );
 
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
-    expect(
-      screen.getByText(/Clarification submission is not connected yet/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Backend offline.")).toBeInTheDocument();
   });
 
-  it("allows returning to edit brief and preserves answer when an error is displayed", () => {
+  it("preserves answers on error and supports returning to edit brief", () => {
     const onEditBrief = vi.fn();
-    const onSubmitAnswer = vi.fn();
+    const onSubmitAnswers = vi.fn();
 
     render(
       <ClarificationPanel
+        planId="plan_clarify_1"
         originalBrief={baseBrief}
-        question={baseQuestion}
-        answer="Pan-India creators"
+        questions={[questions[0]!]}
+        answers={{ q_budget: "10 lakh" }}
         onAnswerChange={vi.fn()}
-        onSubmitAnswer={onSubmitAnswer}
+        onSubmitAnswers={onSubmitAnswers}
         onEditBrief={onEditBrief}
         integrationAvailable
-        errorMessage="Unable to process clarification right now."
+        errorMessage="Request validation failed."
+        errorRequestId="req_err_123"
       />,
     );
 
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Unable to process clarification right now.",
-    );
-    expect((screen.getByLabelText("Your answer") as HTMLTextAreaElement).value).toBe(
-      "Pan-India creators",
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Request validation failed.");
+    expect(screen.getByText("Request ID: req_err_123")).toBeInTheDocument();
+    expect((screen.getByLabelText("Your answer") as HTMLTextAreaElement).value).toBe("10 lakh");
 
     fireEvent.click(screen.getByRole("button", { name: "Edit brief" }));
     expect(onEditBrief).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(onSubmitAnswer).toHaveBeenCalledTimes(1);
+    expect(onSubmitAnswers).toHaveBeenCalledTimes(1);
   });
 });

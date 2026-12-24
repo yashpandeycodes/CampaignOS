@@ -1,31 +1,87 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import campaignPlanExample from "../../../../contracts/examples/campaign_plan_response.example.json";
 import { CampaignIntake, EXAMPLE_CAMPAIGN_PROMPTS } from "@/components/campaign";
-import type { BriefSubmissionOutcome } from "@/components/campaign";
-import type { ApiResult } from "@/types/api";
+import type { IntakeServices } from "@/lib/hooks/use-campaign-intake";
+import type { CampaignPlanResponse, HealthResponse } from "@/types/contracts";
 
-describe("CampaignIntake", () => {
-  it("disables submission and shows a user-friendly notice when integration is unavailable", () => {
-    const onSubmitBrief = vi.fn();
-    render(<CampaignIntake integrationAvailable={false} onSubmitBrief={onSubmitBrief} />);
+const mockHealth: HealthResponse = {
+  status: "ok",
+  schema_version: "1.0.0",
+  ml_mode: "mock",
+  llm_mode: "mock",
+  optimizer_mode: "ortools",
+  creator_data_source: "simulated",
+};
 
-    const textarea = screen.getByLabelText("Campaign brief");
-    fireEvent.change(textarea, { target: { value: "Launch skincare serum for college students." } });
+const draftPlan = campaignPlanExample as CampaignPlanResponse;
 
-    const submitButton = screen.getByRole("button", { name: "Generate plan" });
-    expect(submitButton).toBeDisabled();
-    expect(
-      screen.getByText(/Live plan generation is not connected yet/i),
-    ).toBeInTheDocument();
-    expect(onSubmitBrief).not.toHaveBeenCalled();
+function makeServices(overrides: Partial<IntakeServices> = {}): Partial<IntakeServices> {
+  return {
+    isConfigured: () => true,
+    getHealth: vi.fn().mockResolvedValue({ ok: true, data: mockHealth, status: 200 }),
+    createPlan: vi.fn().mockResolvedValue({ ok: true, data: draftPlan, status: 200 }),
+    clarifyPlan: vi.fn().mockResolvedValue({ ok: true, data: draftPlan, status: 200 }),
+    getPlan: vi.fn().mockResolvedValue({ ok: true, data: draftPlan, status: 200 }),
+    ...overrides,
+  };
+}
+
+describe("CampaignIntake (Phase 3B Live Flow)", () => {
+  it("shows API not configured and disables submission when NEXT_PUBLIC_API_BASE_URL is unset", () => {
+    const services = makeServices({ isConfigured: () => false });
+    render(<CampaignIntake services={services} />);
+
+    expect(screen.getByText("API not configured")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Campaign brief"), {
+      target: { value: "Launch sunscreen for college students with ₹10 lakh." },
+    });
+    expect(screen.getByRole("button", { name: "Generate plan" })).toBeDisabled();
+    expect(services.getHealth).not.toHaveBeenCalled();
   });
 
-  it("validates whitespace-only input and keeps submit disabled", () => {
-    const onSubmitBrief = vi.fn();
-    render(<CampaignIntake integrationAvailable onSubmitBrief={onSubmitBrief} />);
+  it("handles backend health failure and retries successfully", async () => {
+    const getHealth = vi
+      .fn<NonNullable<IntakeServices["getHealth"]>>()
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { code: "NETWORK_ERROR", message: "ECONNREFUSED", status: null },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: mockHealth,
+        status: 200,
+      });
+
+    render(<CampaignIntake services={makeServices({ getHealth })} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Backend offline")).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: "Generate plan" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry connection" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Connected · Mock ML\/LLM · simulated creators/i)).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Campaign brief"), {
+      target: { value: "Launch sunscreen with ₹10 lakh." },
+    });
+    expect(screen.getByRole("button", { name: "Generate plan" })).not.toBeDisabled();
+  });
+
+  it("validates whitespace-only input and keeps Generate plan disabled", async () => {
+    const services = makeServices();
+    render(<CampaignIntake services={services} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Connected ·/i)).toBeInTheDocument();
+    });
 
     const textarea = screen.getByLabelText("Campaign brief");
-    fireEvent.change(textarea, { target: { value: "    \n  " } });
+    fireEvent.change(textarea, { target: { value: "   \n  " } });
 
     expect(
       screen.getByText("Please enter campaign details rather than spaces only."),
@@ -34,128 +90,218 @@ describe("CampaignIntake", () => {
     expect(screen.getByRole("button", { name: "Generate plan" })).toBeDisabled();
 
     fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
-    expect(onSubmitBrief).not.toHaveBeenCalled();
+    expect(services.createPlan).not.toHaveBeenCalled();
   });
 
-  it("populates the composer when clicking an example without auto-submitting and allows editing", () => {
-    const onSubmitBrief = vi.fn();
-    render(<CampaignIntake integrationAvailable onSubmitBrief={onSubmitBrief} />);
+  it("populates example prompt without auto-submitting, allows editing, and transitions to draft plan", async () => {
+    const services = makeServices();
+    render(<CampaignIntake services={services} />);
 
-    const firstExample = EXAMPLE_CAMPAIGN_PROMPTS[0]!;
-    const exampleButton = screen.getByRole("button", { name: new RegExp(firstExample.label, "i") });
-    fireEvent.click(exampleButton);
+    await waitFor(() => {
+      expect(screen.getByText(/Connected ·/i)).toBeInTheDocument();
+    });
+
+    const example = EXAMPLE_CAMPAIGN_PROMPTS[0]!;
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(example.label, "i") }));
 
     const textarea = screen.getByLabelText("Campaign brief") as HTMLTextAreaElement;
-    expect(textarea.value).toBe(firstExample.prompt);
-    expect(onSubmitBrief).not.toHaveBeenCalled();
+    expect(textarea.value).toBe(example.prompt);
+    expect(services.createPlan).not.toHaveBeenCalled();
 
-    fireEvent.change(textarea, { target: { value: `${firstExample.prompt} Focus on reels.` } });
-    expect(textarea.value).toContain("Focus on reels.");
+    fireEvent.change(textarea, { target: { value: `${example.prompt} Prefer tutorial creators.` } });
+    fireEvent.click(screen.getByRole("button", { name: "Generate plan" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Draft plan ready")).toBeInTheDocument();
+    });
+
+    expect(services.createPlan).toHaveBeenCalledWith(
+      { goal_text: `${example.prompt} Prefer tutorial creators.` },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(screen.getByText("Demo mode · Mock & simulated outputs")).toBeInTheDocument();
+    expect(screen.getByText(draftPlan.plan_id)).toBeInTheDocument();
+    expect(screen.getByText("₹10,00,000")).toBeInTheDocument();
+    expect(screen.getByText("₹3,00,000")).toBeInTheDocument();
+    expect(screen.getByText("₹7,00,000")).toBeInTheDocument();
+
+    // Verify saved plan retrieval via getPlan
+    fireEvent.click(screen.getByRole("button", { name: "Verify saved plan" }));
+    await waitFor(() => {
+      expect(screen.getByText("Verified via backend plan retrieval")).toBeInTheDocument();
+    });
+    expect(services.getPlan).toHaveBeenCalledWith(
+      draftPlan.plan_id,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 
-  it("allows multiline Enter and submits on Ctrl+Enter while preventing duplicate submissions", async () => {
-    let resolvePending: (value: BriefSubmissionOutcome) => void = () => {};
-    const onSubmitBrief = vi.fn(
-      () =>
-        new Promise<BriefSubmissionOutcome>((resolve) => {
-          resolvePending = resolve;
-        }),
-    );
+  it("handles multi-round clarification, preserves new draft plan_id, and supports keyboard shortcuts", async () => {
+    const round1Plan: CampaignPlanResponse = {
+      ...draftPlan,
+      plan_id: "plan_round_1",
+      status: "needs_clarification",
+      interpreted_goal: null,
+      allocation: null,
+      plan_explanation: null,
+      clarifying_questions: [
+        {
+          question_id: "q_budget",
+          field_target: "budget_inr",
+          question: "What is your total campaign budget in INR?",
+          why_it_matters: "Budget is required to compute a valid spending plan.",
+          options: ["₹5 lakh", "₹10 lakh"],
+        },
+      ],
+    };
 
-    render(<CampaignIntake integrationAvailable onSubmitBrief={onSubmitBrief} />);
+    const round2Plan: CampaignPlanResponse = {
+      ...round1Plan,
+      plan_id: "plan_round_1",
+      clarifying_questions: [
+        {
+          question_id: "q_goal",
+          field_target: "goal_text",
+          question: "What is your campaign goal (product, audience, and desired outcome)?",
+          why_it_matters: "Without a goal, the system cannot infer relevant topics or creator fit.",
+          options: [],
+        },
+      ],
+    };
+
+    const finalDraft: CampaignPlanResponse = {
+      ...draftPlan,
+      plan_id: "plan_final_draft_99",
+      parent_plan_id: "plan_round_1",
+    };
+
+    const createPlan = vi.fn().mockResolvedValue({ ok: true, data: round1Plan, status: 200 });
+    const clarifyPlan = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, data: round2Plan, status: 200 })
+      .mockResolvedValueOnce({ ok: true, data: finalDraft, status: 200 });
+    const getPlan = vi.fn().mockResolvedValue({ ok: true, data: finalDraft, status: 200 });
+
+    render(<CampaignIntake services={makeServices({ createPlan, clarifyPlan, getPlan })} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Connected ·/i)).toBeInTheDocument();
+    });
 
     const textarea = screen.getByLabelText("Campaign brief");
-    fireEvent.change(textarea, { target: { value: "Skincare launch\nBudget ₹10 lakh" } });
-
-    // Plain Enter does not submit
+    fireEvent.change(textarea, { target: { value: "Sunscreen launch for college students." } });
     fireEvent.keyDown(textarea, { key: "Enter" });
-    expect(onSubmitBrief).not.toHaveBeenCalled();
+    expect(createPlan).not.toHaveBeenCalled();
 
-    // Ctrl+Enter submits once; rapid second Ctrl+Enter or button click is ignored while in-flight
-    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
     fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
 
-    const submitButton = screen.getByRole("button", { name: "Generate plan" });
-    expect(submitButton).toBeDisabled();
-    expect(submitButton).toHaveAttribute("aria-busy", "true");
-    fireEvent.click(submitButton);
-
-    expect(onSubmitBrief).toHaveBeenCalledTimes(1);
-    expect(onSubmitBrief).toHaveBeenCalledWith("Skincare launch\nBudget ₹10 lakh");
-
-    await act(async () => {
-      resolvePending({ status: "accepted" });
-    });
-
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Generate plan" })).not.toBeDisabled();
-    });
-  });
-
-  it("preserves user draft text when submission fails", async () => {
-    const onSubmitBrief = vi.fn<() => Promise<ApiResult<BriefSubmissionOutcome>>>().mockResolvedValue({
-      ok: false,
-      error: {
-        code: "NETWORK_ERROR",
-        message: "Backend service is temporarily unreachable.",
-        status: null,
-      },
+      expect(
+        screen.getByRole("heading", { name: "What is your total campaign budget in INR?" }),
+      ).toBeInTheDocument();
     });
 
-    render(<CampaignIntake integrationAvailable onSubmitBrief={onSubmitBrief} />);
-
-    const textarea = screen.getByLabelText("Campaign brief") as HTMLTextAreaElement;
-    const draftText = "Launch affordable sunscreen for students with ₹10 lakh.";
-    fireEvent.change(textarea, { target: { value: draftText } });
-
-    fireEvent.click(screen.getByRole("button", { name: "Generate plan" }));
-
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "Backend service is temporarily unreachable.",
-      );
-    });
-    expect(textarea.value).toBe(draftText);
-  });
-
-  it("transitions to ClarificationPanel when backend returns a clarification question and lets user edit brief", async () => {
-    const onSubmitBrief = vi.fn().mockResolvedValue({
-      status: "clarification_needed",
-      clarification: {
-        question: "Should we prioritize reach or engagement rate for this launch?",
-        helperText: "This affects creator tier selection.",
-      },
-    });
-    const onSubmitClarification = vi.fn().mockResolvedValue({ status: "accepted" });
-
-    render(
-      <CampaignIntake
-        integrationAvailable
-        onSubmitBrief={onSubmitBrief}
-        onSubmitClarification={onSubmitClarification}
-      />,
-    );
-
-    const briefText = "Launching sunscreen for college students with ₹10 lakh.";
-    fireEvent.change(screen.getByLabelText("Campaign brief"), { target: { value: briefText } });
-    fireEvent.click(screen.getByRole("button", { name: "Generate plan" }));
+    fireEvent.click(screen.getByRole("button", { name: "₹10 lakh" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     await waitFor(() => {
       expect(
         screen.getByRole("heading", {
-          name: "Should we prioritize reach or engagement rate for this launch?",
+          name: "What is your campaign goal (product, audience, and desired outcome)?",
         }),
       ).toBeInTheDocument();
     });
 
-    expect(screen.getByText(briefText)).toBeInTheDocument();
+    expect(clarifyPlan).toHaveBeenNthCalledWith(
+      1,
+      "plan_round_1",
+      { answers: [{ question_id: "q_budget", answer: "₹10 lakh" }] },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit brief" }));
-    const restoredTextarea = screen.getByLabelText("Campaign brief") as HTMLTextAreaElement;
-    expect(restoredTextarea.value).toBe(briefText);
+    const goalAnswerInput = screen.getByLabelText("Your answer");
+    fireEvent.change(goalAnswerInput, {
+      target: { value: "Launching sunscreen for college students with ₹10 lakh." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Draft plan ready")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("plan_final_draft_99")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Verify saved plan" }));
+    await waitFor(() => {
+      expect(getPlan).toHaveBeenCalledWith(
+        "plan_final_draft_99",
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
+    });
   });
 
-  it("opens and closes the How it works help dialog", () => {
+  it("prevents duplicate submissions and preserves draft text on backend failure", async () => {
+    let resolvePending: (val: unknown) => void = () => {};
+    const createPlan = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolvePending = resolve;
+          }),
+      )
+      .mockResolvedValueOnce({
+        ok: false,
+        error: {
+          code: "SCHEMA_VALIDATION_ERROR",
+          message: "Backend response failed contract schema validation.",
+          status: 200,
+        },
+      });
+
+    render(<CampaignIntake services={makeServices({ createPlan })} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Connected ·/i)).toBeInTheDocument();
+    });
+
+    const draftText = "Launch sunscreen for college students with ₹10 lakh.";
+    const textarea = screen.getByLabelText("Campaign brief") as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: draftText } });
+
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+    fireEvent.click(screen.getByRole("button", { name: /Generating plan/i }));
+
+    expect(createPlan).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvePending({
+        ok: false,
+        error: {
+          code: "HTTP_ERROR",
+          backendCode: "INFEASIBLE_BUDGET",
+          requestId: "req_infeasible_01",
+          message: "Budget too low",
+          status: 409,
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/cannot fund a valid creator allocation/i);
+    });
+    expect(screen.getByText("Request ID: req_infeasible_01")).toBeInTheDocument();
+    expect((screen.getByLabelText("Campaign brief") as HTMLTextAreaElement).value).toBe(draftText);
+
+    // Second submit tests malformed response rejection
+    fireEvent.click(screen.getByRole("button", { name: "Generate plan" }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/did not match the v1\.0\.0 contract schema/i);
+    });
+    expect((screen.getByLabelText("Campaign brief") as HTMLTextAreaElement).value).toBe(draftText);
+  });
+
+  it("opens and closes the How it works dialog", () => {
     render(<CampaignIntake integrationAvailable={false} />);
 
     fireEvent.click(screen.getByRole("button", { name: "How it works" }));
