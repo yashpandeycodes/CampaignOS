@@ -1,13 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowLeft, RotateCcw } from "lucide-react";
 import { Alert, Button } from "@/components/ui";
 import { BudgetSummary } from "@/components/workspace/budget-summary";
+import { CampaignPerformanceOverview } from "@/components/workspace/campaign-performance-overview";
 import { CreatorAllocationTable } from "@/components/workspace/creator-allocation-table";
+import { CreatorPredictionComparison } from "@/components/workspace/creator-prediction-comparison";
 import { DecisionOverview } from "@/components/workspace/decision-overview";
+import { PredictionDetailsDrawer } from "@/components/workspace/prediction-details-drawer";
 import { SpecialistAgentsSummary } from "@/components/workspace/specialist-agents-summary";
 import type { DraftVerificationStatus } from "@/lib/hooks/use-campaign-intake";
+import { buildCampaignPredictionViewModel } from "@/lib/prediction-adapter";
 import type { CampaignPlanResponse, CreatorProfile } from "@/types/contracts";
 
 export interface CampaignWorkspaceProps {
@@ -35,7 +39,49 @@ export function CampaignWorkspace({
   onEditBrief,
   onStartNewBrief,
 }: CampaignWorkspaceProps) {
-  const [selectedCreatorId, setSelectedCreatorId] = useState<string | null>(null);
+  const [selectionState, setSelectionState] = useState<{
+    planId: string;
+    creatorId: string | null;
+  }>({ planId: plan.plan_id, creatorId: null });
+  const [drawerState, setDrawerState] = useState<{
+    planId: string;
+    creatorId: string | null;
+  }>({ planId: plan.plan_id, creatorId: null });
+
+  const selectedCreatorId =
+    selectionState.planId === plan.plan_id ? selectionState.creatorId : null;
+  const inspectedCreatorId =
+    drawerState.planId === plan.plan_id ? drawerState.creatorId : null;
+
+  const setSelectedCreatorId = (creatorId: string | null) => {
+    setSelectionState({ planId: plan.plan_id, creatorId });
+  };
+
+  const openCreatorDrawer = (creatorId: string) => {
+    setSelectionState({ planId: plan.plan_id, creatorId });
+    setDrawerState({ planId: plan.plan_id, creatorId });
+  };
+
+  const handleDrawerOpenChange = (open: boolean) => {
+    if (!open) {
+      setDrawerState({ planId: plan.plan_id, creatorId: null });
+    }
+  };
+
+  const predictionModel = useMemo(
+    () => buildCampaignPredictionViewModel(plan, creatorsById),
+    [plan, creatorsById],
+  );
+
+  const inspectedCreator = useMemo(
+    () =>
+      inspectedCreatorId
+        ? (predictionModel.creator_predictions.find(
+            (row) => row.creator_id === inspectedCreatorId,
+          ) ?? null)
+        : null,
+    [inspectedCreatorId, predictionModel.creator_predictions],
+  );
 
   const { metadata, allocation, plan_explanation: explanation } = plan;
   const hasSimulatedOrMock =
@@ -82,17 +128,36 @@ export function CampaignWorkspace({
         onSelectCreator={setSelectedCreatorId}
       />
 
+      <CampaignPerformanceOverview predictionModel={predictionModel} />
+
       {allocation ? (
-        <CreatorAllocationTable
-          allocations={allocation.allocations}
-          skippedCandidates={allocation.skipped_candidates}
-          creatorsById={creatorsById}
-          selectedCreatorId={selectedCreatorId}
-          onSelectCreator={setSelectedCreatorId}
-        />
+        <>
+          <CreatorPredictionComparison
+            predictionModel={predictionModel}
+            selectedCreatorId={selectedCreatorId}
+            onSelectCreator={setSelectedCreatorId}
+            onInspectCreator={openCreatorDrawer}
+          />
+
+          <CreatorAllocationTable
+            allocations={allocation.allocations}
+            skippedCandidates={allocation.skipped_candidates}
+            creatorsById={creatorsById}
+            selectedCreatorId={selectedCreatorId}
+            onSelectCreator={setSelectedCreatorId}
+            onInspectCreator={openCreatorDrawer}
+          />
+        </>
       ) : null}
 
       <SpecialistAgentsSummary recommendations={plan.agent_recommendations} />
+
+      <PredictionDetailsDrawer
+        open={inspectedCreator !== null}
+        onOpenChange={handleDrawerOpenChange}
+        predictionModel={predictionModel}
+        creator={inspectedCreator}
+      />
 
       <div className="flex flex-col-reverse items-stretch justify-between gap-2 pt-1 sm:flex-row sm:items-center">
         <Button

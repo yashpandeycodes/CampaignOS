@@ -2,7 +2,7 @@
 
 import { ContextPanel } from "@/components/layout";
 import { Badge, Divider } from "@/components/ui";
-import { formatIsoDate } from "@/lib/formatters";
+import { formatIsoDate, formatObjectiveLabel } from "@/lib/formatters";
 import type { CampaignPlanResponse } from "@/types/contracts";
 
 export interface DecisionContextPanelProps {
@@ -42,8 +42,17 @@ export function DecisionContextPanel({
           <dl className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <dt className="text-muted-text">Objective</dt>
-              <dd className="font-medium text-foreground">
-                {interpretedGoal?.objective ?? "Unavailable"}
+              <dd className="text-right font-medium text-foreground">
+                {interpretedGoal ? (
+                  <>
+                    <span>{formatObjectiveLabel(interpretedGoal.objective)}</span>
+                    <span className="ml-1.5 font-mono text-[11px] text-muted-text">
+                      ({interpretedGoal.objective})
+                    </span>
+                  </>
+                ) : (
+                  "Unavailable"
+                )}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -74,6 +83,9 @@ export function DecisionContextPanel({
                 >
                   {allocation.optimizer_status}
                 </Badge>
+                <span className="text-xs font-medium text-foreground">
+                  {formatObjectiveLabel(allocation.objective_used)}
+                </span>
                 <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[11px] text-secondary-text">
                   {allocation.objective_used}
                 </span>
