@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://campaignos.local/contracts/v1.0.0/ml_prediction.schema.json",
+  "title": "ML Prediction Input & Output (v1.0.0 — Pending Member 1 Sign-Off)",
+  "$defs": {
+    "PredictionInputItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["item_id", "creator_id"],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1, "description": "Unique key matching input and output 1:1, supporting multiple posts per creator." },
+        "creator_id": { "type": "string", "minLength": 1 },
+        "topic_tags": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "content_format": { "type": ["string", "null"] },
+        "post_index": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "MLPredictionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["as_of_date", "items"],
+      "properties": {
+        "schema_version": { "type": "string", "const": "1.0.0", "default": "1.0.0" },
+        "as_of_date": { "type": "string", "format": "date", "description": "Temporal cutoff; no feature may use data after this date." },
+        "target_metric": { "type": "string", "enum": ["views"], "default": "views" },
+        "interval_coverage": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "default": 0.8 },
+        "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/PredictionInputItem" } }
+      }
+    },
+    "CreatorPrediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id",
+        "creator_id",
+        "predicted_views_low",
+        "predicted_views_p50",
+        "predicted_views_high",
+        "baseline_recent_avg_views",
+        "lift_vs_baseline_pct",
+        "confidence_level",
+        "sample_size_posts",
+        "data_source"
+      ],
+      "description": "Invariants: 0 <= predicted_views_low <= predicted_views_p50 <= predicted_views_high. lift_vs_baseline_pct is null when baseline_recent_avg_views == 0.",
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "creator_id": { "type": "string", "minLength": 1 },
+        "predicted_views_low": { "type": "integer", "minimum": 0 },
+        "predicted_views_p50": { "type": "integer", "minimum": 0 },
+        "predicted_views_high": { "type": "integer", "minimum": 0 },
+        "predicted_engagement_rate": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "baseline_recent_avg_views": { "type": "integer", "minimum": 0 },
+        "lift_vs_baseline_pct": { "type": ["number", "null"] },
+        "confidence_level": { "type": "string", "enum": ["low", "medium", "high"] },
+        "sample_size_posts": { "type": "integer", "minimum": 0 },
+        "uncertainty_reason": { "type": ["string", "null"] },
+        "key_drivers": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "data_source": { "type": "string", "enum": ["trained_model", "mock_stub"] }
+      }
+    },
+    "MLPredictionResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "model_name", "model_version", "is_mock", "interval_coverage", "predictions"],
+      "properties": {
+        "schema_version": { "type": "string", "const": "1.0.0" },
+        "model_name": { "type": "string", "minLength": 1 },
+        "model_version": { "type": "string", "minLength": 1 },
+        "is_mock": { "type": "boolean" },
+        "interval_coverage": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+        "predictions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/CreatorPrediction" } }
+      }
+    }
+  }
+}

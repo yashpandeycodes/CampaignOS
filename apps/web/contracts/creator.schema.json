@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://campaignos.local/contracts/v1.0.0/creator.schema.json",
+  "title": "Creator Profile and History (v1.0.0)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "creator_id",
+    "display_alias",
+    "platform",
+    "primary_topics",
+    "follower_count_is_post_hoc",
+    "price_per_post_inr",
+    "price_is_simulated",
+    "data_source",
+    "history_summary"
+  ],
+  "properties": {
+    "creator_id": { "type": "string", "minLength": 1 },
+    "display_alias": { "type": "string", "minLength": 1 },
+    "platform": { "type": "string", "enum": ["youtube", "instagram", "other"] },
+    "primary_topics": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "follower_count": { "type": ["integer", "null"], "minimum": 0 },
+    "follower_count_is_post_hoc": { "type": "boolean" },
+    "price_per_post_inr": { "type": "integer", "exclusiveMinimum": 0 },
+    "price_is_simulated": { "type": "boolean" },
+    "data_source": {
+      "type": "string",
+      "enum": ["real_dataset", "trained_model", "user_input", "simulated", "mock_stub"]
+    },
+    "history_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "post_count",
+        "date_start",
+        "date_end",
+        "median_views",
+        "avg_views_recent_k",
+        "recent_k_used",
+        "median_engagement_rate"
+      ],
+      "properties": {
+        "post_count": { "type": "integer", "minimum": 0 },
+        "date_start": { "type": "string", "format": "date" },
+        "date_end": { "type": "string", "format": "date" },
+        "median_views": { "type": "integer", "minimum": 0 },
+        "avg_views_recent_k": { "type": "integer", "minimum": 0 },
+        "recent_k_used": { "type": "integer", "minimum": 1 },
+        "median_engagement_rate": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "recent_posts": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["post_id", "published_at", "topic_tags", "views", "data_source"],
+        "properties": {
+          "post_id": { "type": "string", "minLength": 1 },
+          "published_at": { "type": "string", "format": "date-time" },
+          "topic_tags": { "type": "array", "items": { "type": "string" } },
+          "format": { "type": ["string", "null"] },
+          "views": { "type": "integer", "minimum": 0 },
+          "likes": { "type": ["integer", "null"], "minimum": 0 },
+          "comments": { "type": ["integer", "null"], "minimum": 0 },
+          "shares": { "type": ["integer", "null"], "minimum": 0 },
+          "engagement_rate": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+          "data_source": {
+            "type": "string",
+            "enum": ["real_dataset", "trained_model", "user_input", "simulated", "mock_stub"]
+          }
+        }
+      }
+    }
+  }
+}
