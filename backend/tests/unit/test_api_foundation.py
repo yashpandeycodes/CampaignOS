@@ -200,3 +200,51 @@ def test_ml_debug_endpoint_handles_multiple_posts_and_zero_baseline() -> None:
     assert set(preds.keys()) == {"i1", "i2", "i3"}
     assert preds["i3"]["baseline_recent_avg_views"] == 0
     assert preds["i3"]["lift_vs_baseline_pct"] is None
+
+
+def test_cors_preflight_allows_all_origins_and_headers() -> None:
+    client = _make_client()
+    resp = client.options(
+        "/api/v1/plans",
+        headers={
+            "Origin": "http://localhost:3099",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Content-Type, X-Request-ID",
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.headers.get("access-control-allow-origin") == "*"
+    allow_methods = resp.headers.get("access-control-allow-methods", "")
+    for method in ("GET", "POST", "OPTIONS"):
+        assert method in allow_methods
+    allow_headers = resp.headers.get("access-control-allow-headers", "").lower()
+    assert "content-type" in allow_headers
+    assert "x-request-id" in allow_headers
+
+
+def test_clarify_replaces_short_non_empty_goal_text() -> None:
+    client = _make_client()
+    create_resp = client.post(
+        "/api/v1/plans",
+        json={"goal_text": "hi", "budget_inr": 600_000},
+    )
+    assert create_resp.status_code == 200
+    plan = create_resp.json()
+    assert plan["status"] == "needs_clarification"
+    assert plan["clarifying_questions"][0]["field_target"] == "goal_text"
+
+    clarify_resp = client.post(
+        f"/api/v1/plans/{plan['plan_id']}/clarify",
+        json={
+            "answers": [
+                {
+                    "question_id": "q_goal",
+                    "answer": "Launching a sunscreen for college students with tutorials.",
+                }
+            ]
+        },
+    )
+    assert clarify_resp.status_code == 200
+    draft = clarify_resp.json()
+    assert draft["status"] == "draft"
+    assert "sunscreen" in draft["interpreted_goal"]["inferred_topics"]
