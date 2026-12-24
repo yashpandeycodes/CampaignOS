@@ -1,43 +1,27 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HelpCircle } from "lucide-react";
-import { BriefComposer } from "@/components/campaign/brief-composer";
+import { BackendStatus } from "@/components/campaign/backend-status";
+import { BriefComposer, type ComposerStatusNotice } from "@/components/campaign/brief-composer";
 import { ClarificationPanel } from "@/components/campaign/clarification-panel";
 import { ExamplePrompts, type ExamplePromptItem } from "@/components/campaign/example-prompts";
+import { PlanReady } from "@/components/campaign/plan-ready";
 import { SpecialistAgents } from "@/components/campaign/specialist-agents";
 import { AppShell, DecisionRegion, WorkspaceHeader } from "@/components/layout";
 import { Button, Dialog, Divider } from "@/components/ui";
-import { isApiConfigured } from "@/lib/env";
-import type { ApiResult } from "@/types/api";
-
-/**
- * Component-local UI presentation shape for a backend-provided clarification prompt.
- * Kept strictly local until canonical schemas are published under `contracts/`.
- */
-export interface ClarificationPromptView {
-  question: string;
-  helperText?: string;
-}
-
-export type BriefSubmissionOutcome =
-  | { status: "clarification_needed"; clarification: ClarificationPromptView }
-  | { status: "accepted" }
-  | void;
+import {
+  useCampaignIntake,
+  type HealthStatus,
+  type IntakeServices,
+} from "@/lib/hooks/use-campaign-intake";
+import type { CampaignPlanResponse } from "@/types/contracts";
 
 export interface CampaignIntakeProps {
   integrationAvailable?: boolean;
   initialBrief?: string;
-  initialClarification?: ClarificationPromptView | null;
-  onSubmitBrief?: (brief: string) => Promise<ApiResult<BriefSubmissionOutcome> | BriefSubmissionOutcome>;
-  onSubmitClarification?: (
-    answer: string,
-    brief: string,
-  ) => Promise<ApiResult<BriefSubmissionOutcome> | BriefSubmissionOutcome>;
-}
-
-function isApiResult(value: unknown): value is ApiResult<BriefSubmissionOutcome> {
-  return typeof value === "object" && value !== null && "ok" in value;
+  initialPlan?: CampaignPlanResponse | null;
+  services?: Partial<IntakeServices>;
 }
 
 function CampaignLogoMark() {
@@ -55,54 +39,82 @@ function CampaignLogoMark() {
   );
 }
 
+function buildStatusNotice(
+  healthStatus: HealthStatus,
+  healthError: string | null,
+): ComposerStatusNotice | null {
+  switch (healthStatus) {
+    case "available":
+      return null;
+    case "checking":
+      return {
+        variant: "info",
+        message: "Checking backend connection… You can start drafting your brief while we verify.",
+      };
+    case "misconfigured":
+      return {
+        variant: "info",
+        message:
+          healthError ??
+          "Live plan generation is not configured (NEXT_PUBLIC_API_BASE_URL is unset). You can still draft and explore example briefs here.",
+      };
+    case "unsupported_version":
+      return {
+        variant: "review",
+        message:
+          healthError ??
+          "Backend schema version is incompatible with this frontend. Please align versions and retry.",
+        canRetry: true,
+      };
+    case "unavailable":
+      return {
+        variant: "destructive",
+        message:
+          healthError ??
+          "Unable to reach the CampaignOS backend. Check that the API server is running and retry.",
+        canRetry: true,
+      };
+  }
+}
+
 export function CampaignIntake({
   integrationAvailable,
   initialBrief = "",
-  initialClarification = null,
-  onSubmitBrief,
-  onSubmitClarification,
+  initialPlan = null,
+  services,
 }: CampaignIntakeProps) {
-  const isAvailable = integrationAvailable ?? isApiConfigured();
+  const intake = useCampaignIntake({
+    initialBrief,
+    initialPlan,
+    integrationAvailableOverride: integrationAvailable,
+    services,
+  });
 
-  const [brief, setBrief] = useState(initialBrief);
-  const [selectedExampleId, setSelectedExampleId] = useState<string | null>(null);
-  const [briefValidationError, setBriefValidationError] = useState<string | null>(null);
-  const [briefSubmitError, setBriefSubmitError] = useState<string | null>(null);
-
-  const [clarification, setClarification] = useState<ClarificationPromptView | null>(
-    initialClarification,
-  );
-  const [clarificationAnswer, setClarificationAnswer] = useState("");
-  const [clarificationValidationError, setClarificationValidationError] = useState<string | null>(
-    null,
-  );
-  const [clarificationSubmitError, setClarificationSubmitError] = useState<string | null>(null);
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
-  const submitLockRef = useRef(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const clarificationRef = useRef<HTMLTextAreaElement>(null);
+  const questionRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+  const previousPlanIdRef = useRef<string | null>(initialPlan?.plan_id ?? null);
 
-  const handleBriefChange = (nextValue: string) => {
-    setBrief(nextValue);
-    if (briefValidationError) {
-      setBriefValidationError(null);
+  useEffect(() => {
+    const currentPlanId = intake.plan?.plan_id ?? null;
+    if (
+      intake.uiStatus === "needs_clarification" &&
+      intake.plan &&
+      currentPlanId !== previousPlanIdRef.current
+    ) {
+      const firstQ = intake.plan.clarifying_questions[0];
+      if (firstQ) {
+        window.requestAnimationFrame(() => {
+          questionRefs.current[firstQ.question_id]?.focus();
+        });
+      }
     }
-    if (briefSubmitError) {
-      setBriefSubmitError(null);
-    }
-    if (selectedExampleId) {
-      setSelectedExampleId(null);
-    }
-  };
+    previousPlanIdRef.current = currentPlanId;
+  }, [intake.plan, intake.uiStatus]);
 
   const handleSelectExample = (example: ExamplePromptItem) => {
-    setBrief(example.prompt);
-    setSelectedExampleId(example.id);
-    setBriefValidationError(null);
-    setBriefSubmitError(null);
+    intake.selectExample(example.id, example.prompt);
     window.requestAnimationFrame(() => {
       const el = composerRef.current;
       if (el) {
@@ -113,121 +125,47 @@ export function CampaignIntake({
   };
 
   const handleClearBrief = () => {
-    setBrief("");
-    setSelectedExampleId(null);
-    setBriefValidationError(null);
-    setBriefSubmitError(null);
+    intake.clearBrief();
     composerRef.current?.focus();
   };
 
   const handleBriefSubmit = async () => {
-    if (submitLockRef.current || isSubmitting) {
-      return;
-    }
-
-    if (brief.trim().length === 0) {
-      setBriefValidationError("Please describe your campaign goal before generating a plan.");
+    if (intake.brief.trim().length === 0) {
+      await intake.submitBrief();
       composerRef.current?.focus();
       return;
     }
-
-    if (!isAvailable || !onSubmitBrief) {
-      return;
-    }
-
-    submitLockRef.current = true;
-    setIsSubmitting(true);
-    setBriefValidationError(null);
-    setBriefSubmitError(null);
-
-    try {
-      const outcome = await onSubmitBrief(brief.trim());
-      if (isApiResult(outcome)) {
-        if (!outcome.ok) {
-          setBriefSubmitError(outcome.error.message);
-          return;
-        }
-        if (outcome.data && outcome.data.status === "clarification_needed") {
-          setClarification(outcome.data.clarification);
-          setClarificationAnswer("");
-          setClarificationValidationError(null);
-          setClarificationSubmitError(null);
-        }
-        return;
-      }
-
-      if (outcome && outcome.status === "clarification_needed") {
-        setClarification(outcome.clarification);
-        setClarificationAnswer("");
-        setClarificationValidationError(null);
-        setClarificationSubmitError(null);
-      }
-    } catch (error) {
-      setBriefSubmitError(
-        error instanceof Error ? error.message : "Unable to submit your campaign brief right now.",
-      );
-    } finally {
-      submitLockRef.current = false;
-      setIsSubmitting(false);
-    }
+    await intake.submitBrief();
   };
 
   const handleClarificationSubmit = async () => {
-    if (submitLockRef.current || isSubmitting) {
-      return;
-    }
-
-    if (clarificationAnswer.trim().length === 0) {
-      setClarificationValidationError("Please enter an answer before continuing.");
-      clarificationRef.current?.focus();
-      return;
-    }
-
-    if (!isAvailable || !onSubmitClarification) {
-      return;
-    }
-
-    submitLockRef.current = true;
-    setIsSubmitting(true);
-    setClarificationValidationError(null);
-    setClarificationSubmitError(null);
-
-    try {
-      const outcome = await onSubmitClarification(clarificationAnswer.trim(), brief.trim());
-      if (isApiResult(outcome)) {
-        if (!outcome.ok) {
-          setClarificationSubmitError(outcome.error.message);
-          return;
-        }
-        if (outcome.data && outcome.data.status === "clarification_needed") {
-          setClarification(outcome.data.clarification);
-          setClarificationAnswer("");
-        }
-        return;
-      }
-
-      if (outcome && outcome.status === "clarification_needed") {
-        setClarification(outcome.clarification);
-        setClarificationAnswer("");
-      }
-    } catch (error) {
-      setClarificationSubmitError(
-        error instanceof Error ? error.message : "Unable to submit your clarification right now.",
-      );
-    } finally {
-      submitLockRef.current = false;
-      setIsSubmitting(false);
+    const firstInvalidId = await intake.submitClarification();
+    if (firstInvalidId) {
+      questionRefs.current[firstInvalidId]?.focus();
     }
   };
 
   const handleEditBrief = () => {
-    setClarification(null);
-    setClarificationValidationError(null);
-    setClarificationSubmitError(null);
+    intake.editBrief();
     window.requestAnimationFrame(() => {
       composerRef.current?.focus();
     });
   };
+
+  const handleStartNewBrief = () => {
+    intake.reset();
+    window.requestAnimationFrame(() => {
+      composerRef.current?.focus();
+    });
+  };
+
+  const statusNotice = buildStatusNotice(intake.healthStatus, intake.healthError);
+  const showClarification =
+    Boolean(intake.plan) &&
+    (intake.uiStatus === "needs_clarification" ||
+      intake.uiStatus === "submitting_clarification" ||
+      (intake.uiStatus === "error" && intake.errorState?.origin === "clarification"));
+  const showDraftReady = intake.uiStatus === "draft_ready" && Boolean(intake.plan);
 
   return (
     <AppShell
@@ -236,21 +174,29 @@ export function CampaignIntake({
           title="CampaignOS"
           brandMark={<CampaignLogoMark />}
           actions={
-            <Button
-              variant="ghost"
-              size="sm"
-              leadingIcon={<HelpCircle className="h-4 w-4" aria-hidden="true" />}
-              onClick={() => setHelpOpen(true)}
-            >
-              How it works
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <BackendStatus
+                status={intake.healthStatus}
+                health={intake.health}
+                errorMessage={intake.healthError}
+                onRetry={intake.retryHealth}
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                leadingIcon={<HelpCircle className="h-4 w-4" aria-hidden="true" />}
+                onClick={() => setHelpOpen(true)}
+              >
+                How it works
+              </Button>
+            </div>
           }
         />
       }
-      contentClassName="max-w-3xl py-8 sm:py-12"
+      contentClassName="max-w-3xl py-6 sm:py-9"
     >
-      <DecisionRegion className="space-y-8">
-        <div className="space-y-2">
+      <DecisionRegion className="space-y-6">
+        <div className="space-y-1.5">
           <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-[28px] sm:leading-tight">
             What are we planning today?
           </h1>
@@ -260,46 +206,66 @@ export function CampaignIntake({
           </p>
         </div>
 
-        {clarification ? (
-          <ClarificationPanel
-            originalBrief={brief}
-            question={clarification.question}
-            helperText={clarification.helperText}
-            answer={clarificationAnswer}
-            onAnswerChange={(next) => {
-              setClarificationAnswer(next);
-              if (clarificationValidationError) {
-                setClarificationValidationError(null);
-              }
-              if (clarificationSubmitError) {
-                setClarificationSubmitError(null);
-              }
-            }}
-            onSubmitAnswer={handleClarificationSubmit}
+        {showDraftReady && intake.plan ? (
+          <PlanReady
+            plan={intake.plan}
+            originalBrief={intake.brief}
+            verifyStatus={intake.verifyStatus}
+            verifyError={intake.verifyError}
+            onVerifyPlan={intake.verifySavedPlan}
             onEditBrief={handleEditBrief}
-            answerTextareaRef={clarificationRef}
-            isSubmitting={isSubmitting}
-            integrationAvailable={isAvailable && Boolean(onSubmitClarification)}
-            validationError={clarificationValidationError}
-            errorMessage={clarificationSubmitError}
+            onStartNewBrief={handleStartNewBrief}
+          />
+        ) : showClarification && intake.plan ? (
+          <ClarificationPanel
+            planId={intake.plan.plan_id}
+            originalBrief={intake.brief}
+            questions={intake.plan.clarifying_questions}
+            answers={intake.answers}
+            onAnswerChange={intake.updateAnswer}
+            onSubmitAnswers={handleClarificationSubmit}
+            onEditBrief={handleEditBrief}
+            onRetryHealth={intake.retryHealth}
+            registerTextareaRef={(questionId, node) => {
+              questionRefs.current[questionId] = node;
+            }}
+            isSubmitting={intake.isSubmitting}
+            integrationAvailable={intake.isBackendAvailable}
+            validationErrors={intake.answerValidationErrors}
+            errorMessage={
+              intake.errorState?.origin === "clarification" ? intake.errorState.message : null
+            }
+            errorRequestId={
+              intake.errorState?.origin === "clarification"
+                ? (intake.errorState.requestId ?? null)
+                : null
+            }
+            statusNotice={statusNotice}
           />
         ) : (
           <>
             <BriefComposer
-              value={brief}
-              onChange={handleBriefChange}
+              value={intake.brief}
+              onChange={intake.updateBrief}
               onSubmit={handleBriefSubmit}
               onClear={handleClearBrief}
+              onRetryHealth={intake.retryHealth}
               textareaRef={composerRef}
-              isSubmitting={isSubmitting}
-              integrationAvailable={isAvailable && Boolean(onSubmitBrief)}
-              validationError={briefValidationError}
-              submitError={briefSubmitError}
+              isSubmitting={intake.isSubmitting}
+              integrationAvailable={intake.isBackendAvailable}
+              validationError={intake.briefValidationError}
+              submitError={intake.errorState?.origin === "brief" ? intake.errorState.message : null}
+              submitRequestId={
+                intake.errorState?.origin === "brief"
+                  ? (intake.errorState.requestId ?? null)
+                  : null
+              }
+              statusNotice={statusNotice}
             />
 
             <ExamplePrompts
-              selectedId={selectedExampleId}
-              disabled={isSubmitting}
+              selectedId={intake.selectedExampleId}
+              disabled={intake.isSubmitting}
               onSelect={handleSelectExample}
             />
           </>
@@ -325,13 +291,13 @@ export function CampaignIntake({
             ordinary language—no filter forms required.
           </p>
           <p>
-            If a critical detail is missing, the planner asks a focused clarification question
-            while keeping your original brief editable.
+            If a critical detail (such as campaign budget) is missing, the backend asks focused
+            clarification questions while keeping your original brief editable.
           </p>
           <Divider />
           <p className="text-xs text-muted-text">
             Keyboard shortcuts: press <code className="font-mono">Enter</code> for a new line and{" "}
-            <code className="font-mono">Ctrl/Cmd + Enter</code> to submit when plan generation is
+            <code className="font-mono">Ctrl/Cmd + Enter</code> to submit when the backend is
             connected.
           </p>
         </div>
