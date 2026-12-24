@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isApiConfigured } from "@/lib/env";
+import { listCreators as defaultListCreators, type ListCreatorsFilters } from "@/lib/services/creator-service";
 import { getHealth as defaultGetHealth } from "@/lib/services/health-service";
 import {
   clarifyPlan as defaultClarifyPlan,
@@ -14,6 +15,8 @@ import {
   type CampaignPlanRequest,
   type CampaignPlanResponse,
   type ClarificationAnswer,
+  type CreatorListResponse,
+  type CreatorProfile,
   type HealthResponse,
   type PlanClarifyRequest,
 } from "@/types/contracts";
@@ -37,6 +40,10 @@ export type DraftVerificationStatus = "idle" | "verifying" | "verified" | "error
 
 export interface IntakeServices {
   getHealth: (options?: Omit<ApiRequestOptions, "method" | "body">) => Promise<ApiResult<HealthResponse>>;
+  listCreators: (
+    filters?: ListCreatorsFilters,
+    options?: Omit<ApiRequestOptions, "method" | "body">,
+  ) => Promise<ApiResult<CreatorListResponse>>;
   createPlan: (
     payload: CampaignPlanRequest,
     options?: Omit<ApiRequestOptions, "method" | "body">,
@@ -55,6 +62,7 @@ export interface IntakeServices {
 
 const DEFAULT_SERVICES: IntakeServices = {
   getHealth: (options) => defaultGetHealth(options),
+  listCreators: (filters, options) => defaultListCreators(filters, options),
   createPlan: (payload, options) => defaultCreatePlan(payload, options),
   clarifyPlan: (planId, payload, options) => defaultClarifyPlan(planId, payload, options),
   getPlan: (planId, options) => defaultGetPlan(planId, options),
@@ -234,6 +242,12 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
   const [verifyStatus, setVerifyStatus] = useState<DraftVerificationStatus>("idle");
   const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [workspaceView, setWorkspaceView] = useState<"brief" | "plan">(() =>
+    options.initialPlan?.status === "draft" || options.initialPlan?.status === "approved"
+      ? "plan"
+      : "brief",
+  );
+  const [creatorsById, setCreatorsById] = useState<Record<string, CreatorProfile>>({});
 
   const healthSeqRef = useRef(0);
   const healthAbortRef = useRef<AbortController | null>(null);
@@ -244,6 +258,9 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
   const verifySeqRef = useRef(0);
   const verifyAbortRef = useRef<AbortController | null>(null);
+
+  const creatorsAbortRef = useRef<AbortController | null>(null);
+  const creatorsLoadedRef = useRef(false);
 
   const fetchHealthOutcome = useCallback(
     async (
@@ -356,6 +373,7 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
       healthAbortRef.current?.abort();
       planAbortRef.current?.abort();
       verifyAbortRef.current?.abort();
+      creatorsAbortRef.current?.abort();
       inFlightRef.current = false;
     };
   }, [fetchHealthOutcome, options.integrationAvailableOverride]);
@@ -394,6 +412,37 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     setErrorState((prev) => (prev?.origin === "clarification" ? null : prev));
   }, []);
 
+  const loadCreatorProfiles = useCallback(async () => {
+    if (
+      creatorsLoadedRef.current ||
+      options.integrationAvailableOverride === false ||
+      !servicesRef.current.isConfigured()
+    ) {
+      return;
+    }
+
+    creatorsAbortRef.current?.abort();
+    const controller = new AbortController();
+    creatorsAbortRef.current = controller;
+
+    try {
+      const result = await servicesRef.current.listCreators(undefined, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted || !result.ok) {
+        return;
+      }
+      const nextMap: Record<string, CreatorProfile> = {};
+      for (const creator of result.data.creators) {
+        nextMap[creator.creator_id] = creator;
+      }
+      creatorsLoadedRef.current = true;
+      setCreatorsById(nextMap);
+    } catch {
+      // Non-blocking optional catalog enrichment; workspace degrades cleanly without it.
+    }
+  }, [options.integrationAvailableOverride]);
+
   const applyPlanResponse = useCallback(
     (responsePlan: CampaignPlanResponse, origin: "brief" | "clarification") => {
       if (responsePlan.status === "needs_clarification") {
@@ -410,6 +459,7 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
         setAnswers({});
         setAnswerValidationErrors({});
         setErrorState(null);
+        setWorkspaceView("brief");
         setUiStatus("needs_clarification");
         return;
       }
@@ -420,9 +470,11 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
       setErrorState(null);
       setVerifyStatus("idle");
       setVerifyError(null);
+      setWorkspaceView("plan");
       setUiStatus("draft_ready");
+      void loadCreatorProfiles();
     },
-    [],
+    [loadCreatorProfiles],
   );
 
   const submitBrief = useCallback(async () => {
@@ -622,20 +674,38 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     }
   }, [plan, verifyStatus]);
 
+  const switchToBrief = useCallback(() => {
+    setWorkspaceView("brief");
+  }, []);
+
+  const switchToPlan = useCallback(() => {
+    if (plan && (plan.status === "draft" || plan.status === "approved")) {
+      setWorkspaceView("plan");
+      setUiStatus("draft_ready");
+    }
+  }, [plan]);
+
   const editBrief = useCallback(() => {
     planSeqRef.current += 1;
     verifySeqRef.current += 1;
     planAbortRef.current?.abort();
     verifyAbortRef.current?.abort();
     inFlightRef.current = false;
-    setPlan(null);
-    setAnswers({});
     setAnswerValidationErrors({});
     setErrorState(null);
     setVerifyStatus("idle");
     setVerifyError(null);
+
+    if (plan?.status === "draft" || plan?.status === "approved") {
+      setWorkspaceView("brief");
+      return;
+    }
+
+    setPlan(null);
+    setAnswers({});
+    setWorkspaceView("brief");
     setUiStatus("idle");
-  }, []);
+  }, [plan]);
 
   const reset = useCallback(() => {
     planSeqRef.current += 1;
@@ -652,6 +722,7 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     setErrorState(null);
     setVerifyStatus("idle");
     setVerifyError(null);
+    setWorkspaceView("brief");
     setUiStatus("idle");
   }, []);
 
@@ -661,9 +732,11 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     healthError,
     retryHealth: checkHealth,
     uiStatus,
+    workspaceView,
     brief,
     selectedExampleId,
     plan,
+    creatorsById,
     answers,
     briefValidationError,
     answerValidationErrors,
@@ -679,6 +752,8 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     submitBrief,
     submitClarification,
     verifySavedPlan,
+    switchToBrief,
+    switchToPlan,
     editBrief,
     reset,
   };
