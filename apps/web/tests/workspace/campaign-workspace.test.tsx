@@ -79,12 +79,12 @@ describe("CampaignWorkspace (Phase 4)", () => {
     expect(skippedBtn).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(skippedBtn);
     expect(skippedBtn).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Creator F (Mega Lifestyle)")).toBeInTheDocument();
-    expect(screen.getByText("cr_006")).toBeInTheDocument();
+    expect(screen.getAllByText("Creator F (Mega Lifestyle)").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("cr_006").length).toBeGreaterThanOrEqual(2);
 
-    // Specialist agent foundation renders backend recommendation faithfully
-    expect(screen.getByText("Specialist agent foundation")).toBeInTheDocument();
-    expect(screen.getByText("1 note")).toBeInTheDocument();
+    // Specialist assessment section renders backend recommendations & disagreements faithfully
+    expect(screen.getByText("Specialist assessment")).toBeInTheDocument();
+    expect(screen.getByText("1 recommendation")).toBeInTheDocument();
 
     // Verify saved plan callback
     fireEvent.click(screen.getByRole("button", { name: "Verify saved plan" }));
