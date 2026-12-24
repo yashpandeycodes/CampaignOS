@@ -1,0 +1,149 @@
+[
+  {
+    "creator_id": "cr_001",
+    "display_alias": "Creator A (Skincare Tutorials)",
+    "platform": "youtube",
+    "primary_topics": ["skincare", "sunscreen", "college", "tutorial"],
+    "follower_count": 85000,
+    "follower_count_is_post_hoc": true,
+    "price_per_post_inr": 150000,
+    "price_is_simulated": true,
+    "data_source": "simulated",
+    "history_summary": {
+      "post_count": 18,
+      "date_start": "2025-11-01",
+      "date_end": "2026-05-25",
+      "median_views": 46000,
+      "avg_views_recent_k": 48500,
+      "recent_k_used": 5,
+      "median_engagement_rate": 0.052
+    },
+    "recent_posts": []
+  },
+  {
+    "creator_id": "cr_002",
+    "display_alias": "Creator B (Dermatology Explainers)",
+    "platform": "youtube",
+    "primary_topics": ["skincare", "sunscreen", "science", "tutorial"],
+    "follower_count": 140000,
+    "follower_count_is_post_hoc": true,
+    "price_per_post_inr": 250000,
+    "price_is_simulated": true,
+    "data_source": "simulated",
+    "history_summary": {
+      "post_count": 26,
+      "date_start": "2025-09-10",
+      "date_end": "2026-05-20",
+      "median_views": 78000,
+      "avg_views_recent_k": 82000,
+      "recent_k_used": 5,
+      "median_engagement_rate": 0.044
+    },
+    "recent_posts": []
+  },
+  {
+    "creator_id": "cr_003",
+    "display_alias": "Creator C (Campus Lifestyle)",
+    "platform": "instagram",
+    "primary_topics": ["college", "lifestyle", "skincare", "budget"],
+    "follower_count": 62000,
+    "follower_count_is_post_hoc": true,
+    "price_per_post_inr": 100000,
+    "price_is_simulated": true,
+    "data_source": "simulated",
+    "history_summary": {
+      "post_count": 9,
+      "date_start": "2026-01-15",
+      "date_end": "2026-05-28",
+      "median_views": 34000,
+      "avg_views_recent_k": 36000,
+      "recent_k_used": 5,
+      "median_engagement_rate": 0.061
+    },
+    "recent_posts": []
+  },
+  {
+    "creator_id": "cr_004",
+    "display_alias": "Creator D (Fitness & Outdoors)",
+    "platform": "youtube",
+    "primary_topics": ["fitness", "outdoors", "sunscreen", "summer"],
+    "follower_count": 95000,
+    "follower_count_is_post_hoc": true,
+    "price_per_post_inr": 180000,
+    "price_is_simulated": true,
+    "data_source": "simulated",
+    "history_summary": {
+      "post_count": 15,
+      "date_start": "2025-10-05",
+      "date_end": "2026-05-22",
+      "median_views": 41000,
+      "avg_views_recent_k": 43000,
+      "recent_k_used": 5,
+      "median_engagement_rate": 0.039
+    },
+    "recent_posts": []
+  },
+  {
+    "creator_id": "cr_005",
+    "display_alias": "Creator E (Budget Beauty Shorts)",
+    "platform": "instagram",
+    "primary_topics": ["beauty", "skincare", "college", "shorts"],
+    "follower_count": 48000,
+    "follower_count_is_post_hoc": true,
+    "price_per_post_inr": 80000,
+    "price_is_simulated": true,
+    "data_source": "simulated",
+    "history_summary": {
+      "post_count": 21,
+      "date_start": "2025-11-12",
+      "date_end": "2026-05-27",
+      "median_views": 29000,
+      "avg_views_recent_k": 31000,
+      "recent_k_used": 5,
+      "median_engagement_rate": 0.068
+    },
+    "recent_posts": []
+  },
+  {
+    "creator_id": "cr_006",
+    "display_alias": "Creator F (Mega Lifestyle)",
+    "platform": "youtube",
+    "primary_topics": ["lifestyle", "beauty", "travel", "summer"],
+    "follower_count": 920000,
+    "follower_count_is_post_hoc": true,
+    "price_per_post_inr": 650000,
+    "price_is_simulated": true,
+    "data_source": "simulated",
+    "history_summary": {
+      "post_count": 30,
+      "date_start": "2025-08-01",
+      "date_end": "2026-05-19",
+      "median_views": 115000,
+      "avg_views_recent_k": 120000,
+      "recent_k_used": 5,
+      "median_engagement_rate": 0.011
+    },
+    "recent_posts": []
+  },
+  {
+    "creator_id": "cr_007",
+    "display_alias": "Creator G (New Creator Zero Baseline)",
+    "platform": "instagram",
+    "primary_topics": ["skincare", "college"],
+    "follower_count": 4500,
+    "follower_count_is_post_hoc": true,
+    "price_per_post_inr": 40000,
+    "price_is_simulated": true,
+    "data_source": "simulated",
+    "history_summary": {
+      "post_count": 0,
+      "date_start": "2026-05-01",
+      "date_end": "2026-05-01",
+      "median_views": 0,
+      "avg_views_recent_k": 0,
+      "recent_k_used": 5,
+      "median_engagement_rate": 0.0
+    },
+    "recent_posts": []
+  }
+]

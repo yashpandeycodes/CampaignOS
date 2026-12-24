@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0.0",
+  "goal_text": "We are launching a sunscreen for college students and want high reach with authentic tutorials.",
+  "budget_inr": 1000000,
+  "as_of_date": "2026-06-01",
+  "objective": "views",
+  "constraints": {
+    "max_posts_per_creator": 2,
+    "excluded_creator_ids": [],
+    "pinned_creator_ids": []
+  }
+}

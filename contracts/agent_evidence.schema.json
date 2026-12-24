@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://campaignos.local/contracts/v1.0.0/agent_evidence.schema.json",
+  "title": "Agent Recommendations, Evidence & Disagreements (v1.0.0)",
+  "$defs": {
+    "EvidenceItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric_name", "value", "source"],
+      "properties": {
+        "metric_name": { "type": "string", "minLength": 1 },
+        "value": { "type": ["number", "string", "boolean"] },
+        "unit": { "type": ["string", "null"] },
+        "source": {
+          "type": "string",
+          "enum": ["real_dataset", "trained_model", "user_input", "simulated", "mock_stub"]
+        },
+        "note": { "type": ["string", "null"] }
+      }
+    },
+    "AgentRecommendation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["creator_id", "agent", "verdict", "confidence_level", "summary", "evidence", "is_mock"],
+      "properties": {
+        "creator_id": { "type": "string", "minLength": 1 },
+        "agent": { "type": "string", "enum": ["trend_scout", "influencer_intel", "campaign_auditor"] },
+        "verdict": { "type": "string", "enum": ["back", "caution", "skip", "needs_review"] },
+        "score": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "confidence_level": { "type": "string", "enum": ["low", "medium", "high"] },
+        "summary": { "type": "string", "minLength": 1 },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/EvidenceItem" } },
+        "is_mock": { "type": "boolean" }
+      }
+    },
+    "DisagreementRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["creator_id", "agents_involved", "description", "resolution", "impact_on_plan"],
+      "properties": {
+        "creator_id": { "type": "string", "minLength": 1 },
+        "agents_involved": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "type": "string", "enum": ["trend_scout", "influencer_intel", "campaign_auditor"] }
+        },
+        "description": { "type": "string", "minLength": 1 },
+        "resolution": { "type": "string", "minLength": 1 },
+        "impact_on_plan": { "type": "string", "enum": ["reduced_allocation", "excluded", "kept_with_warning"] }
+      }
+    }
+  }
+}

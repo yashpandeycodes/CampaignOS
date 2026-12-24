@@ -1,0 +1,13 @@
+{
+  "error": {
+    "code": "INVALID_STATE",
+    "message": "Cannot refine a plan in state 'approved'.",
+    "request_id": "req_01example",
+    "details": [
+      {
+        "plan_id": "plan_01example",
+        "current_status": "approved"
+      }
+    ]
+  }
+}

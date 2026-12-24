@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://campaignos.local/contracts/v1.0.0/allocation.schema.json",
+  "title": "Optimized Campaign Allocation (v1.0.0)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "optimizer_status",
+    "objective_used",
+    "budget_inr",
+    "total_spend_inr",
+    "unallocated_budget_inr",
+    "scenario_views_estimate",
+    "allocations",
+    "skipped_candidates",
+    "tradeoffs"
+  ],
+  "description": "Invariants: total_cost_inr == posts_allocated * unit_price_inr; total_spend_inr == sum(total_cost_inr); unallocated_budget_inr == budget_inr - total_spend_inr >= 0. scenario_views_estimate is a summed scenario estimate, NOT a statistically calibrated campaign-level 80% interval.",
+  "properties": {
+    "optimizer_status": { "type": "string", "enum": ["optimal", "feasible", "infeasible", "mock_heuristic"] },
+    "objective_used": { "type": "string", "minLength": 1 },
+    "budget_inr": { "type": "integer", "exclusiveMinimum": 0 },
+    "total_spend_inr": { "type": "integer", "minimum": 0 },
+    "unallocated_budget_inr": { "type": "integer", "minimum": 0 },
+    "scenario_views_estimate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["low", "p50", "high", "is_calibrated_campaign_interval", "note"],
+      "properties": {
+        "low": { "type": "integer", "minimum": 0 },
+        "p50": { "type": "integer", "minimum": 0 },
+        "high": { "type": "integer", "minimum": 0 },
+        "is_calibrated_campaign_interval": { "type": "boolean", "const": false },
+        "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "expected_cpv_inr": { "type": ["number", "null"], "minimum": 0 },
+    "allocations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "creator_id",
+          "display_alias",
+          "posts_allocated",
+          "unit_price_inr",
+          "total_cost_inr",
+          "price_is_simulated",
+          "expected_views",
+          "share_of_budget_pct",
+          "selection_reason"
+        ],
+        "properties": {
+          "creator_id": { "type": "string", "minLength": 1 },
+          "display_alias": { "type": "string", "minLength": 1 },
+          "posts_allocated": { "type": "integer", "minimum": 1 },
+          "unit_price_inr": { "type": "integer", "exclusiveMinimum": 0 },
+          "total_cost_inr": { "type": "integer", "exclusiveMinimum": 0 },
+          "price_is_simulated": { "type": "boolean" },
+          "expected_views": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["low", "p50", "high"],
+            "properties": {
+              "low": { "type": "integer", "minimum": 0 },
+              "p50": { "type": "integer", "minimum": 0 },
+              "high": { "type": "integer", "minimum": 0 }
+            }
+          },
+          "expected_engagement_rate": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+          "share_of_budget_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+          "selection_reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "skipped_candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["creator_id", "display_alias", "reason"],
+        "properties": {
+          "creator_id": { "type": "string", "minLength": 1 },
+          "display_alias": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "tradeoffs": { "type": "array", "items": { "type": "string" } }
+  }
+}

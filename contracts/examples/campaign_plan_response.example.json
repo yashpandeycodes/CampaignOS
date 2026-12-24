@@ -1,0 +1,104 @@
+{
+  "schema_version": "1.0.0",
+  "plan_id": "plan_01example",
+  "campaign_id": "camp_01example",
+  "parent_plan_id": null,
+  "status": "draft",
+  "created_at": "2026-06-01T10:00:00Z",
+  "approved_at": null,
+  "as_of_date": "2026-06-01",
+  "interpreted_goal": {
+    "summary": "We are launching a sunscreen for college students and want high reach with authentic tutorials.",
+    "inferred_topics": ["skincare", "sunscreen", "college", "tutorial"],
+    "target_audience": "college students",
+    "avoided_topics": [],
+    "objective": "views"
+  },
+  "clarifying_questions": [],
+  "allocation": {
+    "optimizer_status": "mock_heuristic",
+    "objective_used": "maximize_mock_views_per_rupee",
+    "budget_inr": 1000000,
+    "total_spend_inr": 300000,
+    "unallocated_budget_inr": 700000,
+    "scenario_views_estimate": {
+      "low": 70000,
+      "p50": 99500,
+      "high": 135000,
+      "is_calibrated_campaign_interval": false,
+      "note": "Sum of creator-level intervals is a scenario estimate, not a statistically calibrated campaign-level 80% interval."
+    },
+    "expected_cpv_inr": 3.02,
+    "allocations": [
+      {
+        "creator_id": "cr_001",
+        "display_alias": "Creator A (Skincare Tutorials)",
+        "posts_allocated": 2,
+        "unit_price_inr": 150000,
+        "total_cost_inr": 300000,
+        "price_is_simulated": true,
+        "expected_views": { "low": 70000, "p50": 99500, "high": 135000 },
+        "expected_engagement_rate": 0.051,
+        "share_of_budget_pct": 30.0,
+        "selection_reason": "Mock heuristic: strong expected views per rupee and matching topics."
+      }
+    ],
+    "skipped_candidates": [
+      {
+        "creator_id": "cr_006",
+        "display_alias": "Creator F (Mega Lifestyle)",
+        "reason": "Higher cost per expected view and flagged engagement spike to review."
+      }
+    ],
+    "tradeoffs": [
+      "Left ₹700,000 unallocated in this minimal example payload."
+    ]
+  },
+  "agent_recommendations": [
+    {
+      "creator_id": "cr_001",
+      "agent": "influencer_intel",
+      "verdict": "back",
+      "score": 0.78,
+      "confidence_level": "medium",
+      "summary": "Mock prediction shows steady expected views compared with recent average.",
+      "evidence": [
+        {
+          "metric_name": "predicted_views_p50",
+          "value": 51000,
+          "unit": "views",
+          "source": "mock_stub",
+          "note": "Pending Member 1 trained model."
+        }
+      ],
+      "is_mock": true
+    }
+  ],
+  "disagreements": [
+    {
+      "creator_id": "cr_006",
+      "agents_involved": ["trend_scout", "campaign_auditor"],
+      "description": "Topic momentum is positive, but recent views-to-comment ratio shows an unusual pattern worth checking.",
+      "resolution": "Kept out of primary mock allocation and flagged for human review.",
+      "impact_on_plan": "excluded"
+    }
+  ],
+  "plan_explanation": {
+    "headline": "Mock draft plan allocates ₹300,000 of ₹1,000,000 across selected synthetic creators.",
+    "why_this_plan": [
+      "Prioritized creators with higher mock predicted views per rupee within constraints."
+    ],
+    "what_could_prove_it_wrong": [
+      "All predictions, prices, and explanations in Phase 1 are mock/simulated stubs."
+    ],
+    "simulated_data_notice": "CONTAINS SIMULATED DATA: Creator profiles/prices are synthetic, ML predictions are deterministic stubs, and LLM parsing/explanations are mocked."
+  },
+  "metadata": {
+    "ml_model_name": "mock_stub",
+    "ml_model_version": "0.1.0-stub",
+    "ml_is_mock": true,
+    "llm_provider": "mock_stub",
+    "llm_is_mock": true,
+    "data_contains_simulated_fields": true
+  }
+}
