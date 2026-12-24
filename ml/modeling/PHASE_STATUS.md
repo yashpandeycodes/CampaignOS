@@ -1,0 +1,224 @@
+# Member 1B Phase Status
+
+## Phase 0 — Repository and project instruction inspection
+
+Status: complete
+
+### Work completed
+
+- Checked the repository branch and working-tree status.
+- Inspected all existing files under `ml/modeling/`.
+- Verified the owned ML entry points are zero-byte placeholders.
+- Read the existing synthetic data loader, baseline, CatBoost trainer,
+  interval calibrator, prediction module, runner, tests, and fixture.
+- Confirmed the shared ML prediction schema is missing.
+- Recorded environment and Git discipline instructions in package docs.
+
+### Files created
+
+- `ml/modeling/CONTRACT_NOTES.md`
+- `ml/modeling/PHASE_STATUS.md`
+- `ml/modeling/examples/prediction.example.json`
+
+### Files modified
+
+- `ml/modeling/AGENTS.md`
+- `ml/modeling/README.md`
+
+No files outside Member 1B ownership were modified.
+
+### Mathematical methods
+
+No model was trained. Existing implementation contains:
+
+- Historical mean and median baselines.
+- CatBoost trained on `log(1 + views)`.
+- Nominal 80% absolute-log-residual calibration.
+- MAE, RMSE, WAPE, quantile coverage, and median interval width metrics.
+
+These are inspection findings, not new measurements.
+
+### Commands executed
+
+- `git branch --show-current`
+- `git status --short --branch`
+- Repository globs and file reads.
+- Contract and backend usage searches.
+- `python -m pip show ...`
+
+The first pip command returned an oversized output and was not used to
+calculate any metrics. No test or model-training command was run.
+
+### Actual test results
+
+Not run. This phase was inspection and documentation only.
+
+### Outstanding issues
+
+- Git branch is `MLdev`, not the requested `feat/ml-modeling`.
+- `ml/modeling/` is currently untracked.
+- `contracts/ml_prediction.schema.json` does not exist.
+- No processed real dataset or `split_manifest.json` was found in
+  `data/processed/`.
+- The current CatBoost model output is an internal log-scale point estimate;
+  a public P50 contract is still to be defined and mathematically justified.
+
+### Information required from teammates
+
+- Member 1A: real processed split files and reviewed manifest.
+- Member 2: shared ML prediction request/response contract and exact JSON
+  field names.
+- Member 4: LLM baseline interface and deployment artifact conventions.
+
+### Suggested Git commit message
+
+`docs(ml): establish phase zero modeling instructions`
+
+### Beginner-friendly explanation
+
+Phase 0 is a safety and planning phase. It checks what already exists,
+which files are owned by Member 1B, and which shared information is missing.
+No predictions or performance claims were produced, and no model was trained.
+
+## Phase 1 — Repository audit and implementation architecture
+
+Status: complete
+
+### Environment readiness
+
+The existing system Python environment is ready:
+
+- Python: 3.13.7
+- pip: 26.3.1
+- pip check: no broken requirements
+- numpy: 2.3.5
+- pandas: 2.2.3
+- scikit-learn: 1.10.0
+- CatBoost: 1.2.10
+- scipy: 1.18.1
+- pyarrow: 25.0.1
+- pytest: 9.2.0
+- jsonschema: 4.26.0
+
+jsonschema was already installed, so no package installation was needed.
+Its pinned version and the other installed ML dependencies are now recorded
+in `ml/modeling/requirements.txt`. Root `requirements.txt` was not changed.
+
+No virtual environment was created or activated.
+
+### Repository readiness
+
+- Current branch: `MLdev`
+- Requested branch `feat/ml-modeling` was not switched automatically.
+- Working tree before Phase 1 changes: `ml/modeling/` untracked.
+- `ml/train.py`, `ml/calibrate.py`, `ml/evaluate.py`, `ml/predict.py`, and
+  `ml/backtest.py` are zero-byte placeholders.
+- The root entry points should remain untouched until their shared interface
+  and adapter requirements are confirmed.
+- `data/processed/.gitkeep` is present but no real data or manifest exists.
+- `artifacts/.gitkeep` is present; no real `artifacts/ml/` model exists.
+- `contracts/.gitkeep` is present; no schema exists.
+
+### Contract availability
+
+`contracts/ml_prediction.schema.json` is missing, along with all referenced
+JSON schemas and matching example payloads. No exact request or response
+structure is available. `CONTRACT_NOTES.md` now records the missing contract
+questions and explicitly labels all example JSON assumptions as provisional.
+
+### Existing feature inventory
+
+Existing modules:
+
+- `data_loader.py`: chronological split loading and basic boundary validation.
+- `baseline.py`: mean and median historical baselines, plus MAE/RMSE/WAPE.
+- `train.py`: CatBoost RMSE on `log1p(target_views)`, validation early
+  stopping, calibration-radius calculation, metadata, and model reload check.
+- `calibrate.py`: nominal 80% absolute-log-residual interval radius.
+- `predict.py`: single-row internal prediction shape and sparse-history warning.
+- `run.py`: synthetic demo and real-data schema/check entry points.
+- `fixtures/generate_test_data.py`: deterministic 12-creator fictional data.
+- `tests/test_pipeline.py`: loader, fixture, radius, and demo smoke tests.
+
+Existing synthetic demo artifacts are local-only and already contain
+`SYNTHETIC ONLY` labeling.
+
+### Actual test results
+
+- `python -m pytest ml/modeling/tests -q`: 6 passed, 32.67 seconds.
+- `python -m ml.modeling.run demo`: completed successfully.
+- Synthetic test split coverage: 0.75.
+- Synthetic median interval width: 20,707.29 views.
+- Synthetic CatBoost MAE: 5,926.65 views.
+- Synthetic CatBoost RMSE: 8,790.27 views.
+- Synthetic CatBoost WAPE: 23.45%.
+
+These values describe the existing synthetic fixture only. They are not
+submission evidence and must not be reported as real model performance.
+
+### Current issues and scientific decisions
+
+1. The existing CatBoost model predicts `log1p(views)` under RMSE.
+   `expm1(model prediction)` is not necessarily a P50 or median.
+   Quantile or distributional P50 training is required before calling it P50.
+2. The symmetric interval is calibrated on absolute log residuals. It is not
+   a confirmed P10/P90 contract interval.
+3. Synthetic coverage was 75%, below the nominal 80% interval target.
+4. `item_id` is not propagated; the code uses `post_id` internally and
+   `creator_id` only in output.
+5. The loader checks timestamps and split boundaries but cannot prove feature
+   as-of correctness for precomputed real features.
+6. There is no explicit `cutoff_date` field or horizon contract.
+7. Unknown creators are handled by CatBoost category behavior, but fallback
+   behavior for missing real artifacts must remain explicit and fail loudly.
+8. Real loading requires a reviewed manifest, but no real manifest is present.
+9. The fixture uses deterministic synthetic output and is correctly rejected
+   in real mode.
+10. Final test data has not been opened for real evaluation.
+
+### Proposed implementation order
+
+1. Add `config.py` for paths, data modes, horizons, seeds, and output rules.
+2. Reuse and strengthen `data_loader.py` for real/synthetic validation.
+3. Extend `baseline.py` with simple explicit baseline variants.
+4. Add `quantile_model.py` for actual low/P50/high CatBoost quantiles.
+5. Reuse `train.py` for training orchestration and artifact serialization.
+6. Add `tune.py`, using training and validation/calibration data only.
+7. Add `calibrate.py` improvements with tested coverage and interval methods.
+8. Add `evaluate.py` and `confidence.py` for measured performance and confidence.
+9. Add `explain.py` for supported model explainability without identity exposure.
+10. Rework `predict.py` with feature alignment and strict artifact validation.
+11. Add `contract_adapter.py` once Member 2 publishes the exact schema.
+12. Add `mock_predictor.py` for clearly labeled mock responses only.
+13. Add `backtest.py` for historical campaign evaluation.
+14. Add tests for leakage, schema changes, modes, missing artifacts, and IDs.
+
+No placeholder files should be created for modules that are not yet justified
+by an implementation step.
+
+### Required changes from other members
+
+- Member 1A: processed splits, manifest, source/target review, availability
+  rules, feature provenance, and horizon definition.
+- Member 2: shared ML prediction JSON schema, batch behavior, ID fields,
+  cutoff semantics, confidence definition, and error contract.
+- Member 4: LLM baseline interface and deployment artifact conventions.
+
+### Blockers
+
+- Shared contract not available.
+- Real processed data not available.
+- Horizon and cutoff semantics not confirmed.
+- P10/P50/P90 naming and quantile requirements not confirmed.
+- Git branch still differs from the requested branch.
+
+### Pending scientific decisions
+
+- Whether P50 should use direct quantile regression or a calibrated
+  point/quantile method.
+- Whether low/high represent P10/P90 or another required interval.
+- Whether confidence is interval coverage, sample confidence, or another
+  contract-defined measure.
+- Whether historical baseline is creator mean, creator median, or another
+  approved definition.
+- Exact unavailable-feature policy and unknown-creator behavior.
