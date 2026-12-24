@@ -147,7 +147,7 @@ describe("CampaignIntake (Phase 4 Workspace Handoff)", () => {
     expect(screen.getByText("Demo mode · Mock & simulated outputs")).toBeInTheDocument();
     expect(screen.getByText("Creator allocation & comparison")).toBeInTheDocument();
     expect(screen.getByText("Decision context")).toBeInTheDocument();
-    expect(screen.getByText("Specialist agent foundation")).toBeInTheDocument();
+    expect(screen.getByText("Specialist assessment")).toBeInTheDocument();
     expect(screen.getByText(draftPlan.plan_id)).toBeInTheDocument();
     expect(screen.getByText("₹10,00,000")).toBeInTheDocument();
 

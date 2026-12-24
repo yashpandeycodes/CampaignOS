@@ -1,4 +1,8 @@
 export {
+  AgentDisagreementsSection,
+  type AgentDisagreementsSectionProps,
+} from "./agent-disagreements-section";
+export {
   BudgetAllocationBar,
   type BudgetAllocationBarProps,
 } from "./budget-allocation-bar";
@@ -17,6 +21,14 @@ export {
   type CreatorPredictionComparisonProps,
 } from "./creator-prediction-comparison";
 export {
+  CreatorSpecialistMatrix,
+  DEFAULT_SPECIALIST_FILTERS,
+  filterSpecialistCreators,
+  type AllocationFilterValue,
+  type CreatorSpecialistMatrixProps,
+  type SpecialistFilterState,
+} from "./creator-specialist-matrix";
+export {
   DecisionContextPanel,
   type DecisionContextPanelProps,
 } from "./decision-context-panel";
@@ -29,3 +41,15 @@ export {
   SpecialistAgentsSummary,
   type SpecialistAgentsSummaryProps,
 } from "./specialist-agents-summary";
+export {
+  SpecialistEvidenceDrawer,
+  type SpecialistEvidenceDrawerProps,
+} from "./specialist-evidence-drawer";
+export {
+  SpecialistEvidenceCard,
+  type SpecialistEvidenceCardProps,
+} from "./specialist-evidence-groups";
+export {
+  SpecialistOverview,
+  type SpecialistOverviewProps,
+} from "./specialist-overview";
