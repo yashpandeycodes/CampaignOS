@@ -81,8 +81,12 @@
 10. **Phase 7 — Refinement Lifecycle & Parser Findings (`backend/app/services/planner.py`, `llm_client.py`):**
     - `PlanRefineRequest` (`additionalProperties: false`) accepts `instruction_text` (`minLength: 1`) and optional `parsed_overrides` (`budget_inr`, `excluded_creator_ids`, `pinned_creator_ids`, `ask_about_creator_id`, `max_posts_per_creator`, `max_creators`). Objective switches are not in `ParsedRefinementOverrides` and instead use `_infer_objective_from_instruction(instruction_text)`.
     - `refine_plan` merges `excluded_creator_ids` / `pinned_creator_ids` via **set union** with prior draft constraints (no unpin/unexclude override exists; conflicting pin+exclude yields `409 INFEASIBLE_BUDGET`).
-    - Unknown creator IDs (`Exclude cr_99999`, `Pin cr_99999`) return `200 OK` with `status: "needs_clarification"`, `question_id: "q_unknown_creator"`, `options: [...]`, keeping the parent draft unchanged; however, `PlannerService.clarify_plan` (`planner.py:345-360`) currently processes only `q_goal` and `q_budget` answers and ignores `q_unknown_creator`, so answering via `/clarify` regenerates a draft without applying the unknown-creator correction.
+    - Unknown creator IDs (`Exclude cr_99999`, `Pin cr_99999`) return `200 OK` with `status: "needs_clarification"`, `question_id: "q_unknown_creator"`, `options: [...]`, keeping the parent draft unchanged. *(Update after team merge: Member 2 updated `PlannerService.clarify_plan` so `q_unknown_creator` selections are now applied cleanly, producing a revised `draft` whose `parent_plan_id` points to the intermediate clarification record rather than directly to the prior draft.)*
     - `_StructuredRefinementPayload` (`llm_client.py:73-84`) omits `max_creators` with `extra="forbid"`, `MockLLMClient.parse_refinement` only parses `cr_\d+` (whereas `_SAFE_CREATOR_ID_RE` allows `cr_[a-zA-Z0-9_-]+`), and `MockLLMClient.explain_plan` (`llm_client.py:269`) says `"Phase 1–5 default uses deterministic mock LLM parsing/explanations."`
+11. **Phase 8 — Approval Lifecycle (`POST /api/v1/plans/{plan_id}/approve`) & Discrepancies:**
+    - `PlannerService.approve_plan` (`backend/app/services/planner.py:577-612`) validates `status === "draft"`, explicitly deletes/discards `approved_by` and `approval_note` (`del request`), updates the **same** `plan_id` in place (`status: "approved"`, `approved_at`), and does not require `schema_version` in `PlanApproveRequest`.
+    - Duplicate `POST /approve` or `POST /refine` on an approved plan returns `409 INVALID_STATE`.
+    - Frontend sends `{}` strictly on the latest valid non-infeasible draft, surfaces no unpersisted approval form inputs, blocks blind retry after uncertain transport errors behind `"Check saved status"` (`GET /api/v1/plans/{plan_id}`), and preserves historical session drafts and provenance labels verbatim.
 
 ---
 
@@ -93,3 +97,9 @@ Executed via [scripts/smoke-live-backend.mjs](file:///D:/CampaignOS/apps/web/scr
 3. `POST /api/v1/plans` (using `campaign_request.example.json`) → `200 OK` (`plan_id=plan_1beafb996d1d`, `status="draft"`).
 4. `GET /api/v1/plans/plan_1beafb996d1d` → `200 OK` (`status="draft"`).
 5. `POST /api/v1/plans` (using `campaign_request_incomplete.example.json`) → `200 OK` (`plan_id=plan_a653e38b199f`, `status="needs_clarification"`, `clarifying_questions=1`), followed by `POST /api/v1/plans/plan_a653e38b199f/clarify` → `200 OK` (`plan_id=plan_c03ff94d625f`, `status="draft"`).
+6. Phase 8 live lifecycle checks (`http://localhost:8000`, `ml_mode="mock"`, `llm_mode="mock"`, `optimizer_mode="ortools"`, `creator_data_source="simulated"`):
+   - ₹10,00,000 brief → `plan_cd5f359fc6dc` (`status="draft"`, `allocations: ['cr_001', 'cr_002', 'cr_005', 'cr_007']`).
+   - Unknown-creator refinement `"Exclude cr_99999"` → `plan_6085858b77a7` (`status="needs_clarification"`, `q_unknown_creator`), clarified with `cr_001` → `plan_bd75b78cac57` (`status="draft"`, `parent_plan_id=plan_6085858b77a7`, `cr_001` moved to `skipped_candidates`).
+   - Budget reduction `"Reduce the campaign budget to ₹6 lakh."` → `plan_f273d23ae56e` (`status="draft"`, `parent_plan_id=plan_cd5f359fc6dc`, `budget_inr=600000`, `total_spend_inr=600000`).
+   - `POST /api/v1/plans/plan_f273d23ae56e/approve` (`{}`) → `200 OK` (`status="approved"`, `approved_at="2026-12-25T11:28:01.895462Z"`).
+   - Duplicate `POST /approve` & post-approval `POST /refine` on `plan_f273d23ae56e` → `409 INVALID_STATE`; `GET /api/v1/plans/plan_cd5f359fc6dc` confirmed original `v1` remained untouched in `"draft"` state.
