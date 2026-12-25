@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from datetime import datetime, timezone
+
 from ml.modeling.creator_identity import (
     AuthorizedCreatorMapping,
     CreatorHistoryDataError,
@@ -14,6 +16,7 @@ from ml.modeling.creator_identity import (
     get_creator_history,
     validate_creator_identifier,
 )
+from ml.modeling.temporal_validation import ModelDataAvailability
 
 
 CUTOFF = "2026-01-10"
@@ -25,6 +28,25 @@ FEATURES = [
     "topic",
     "format",
 ]
+
+
+def fixture_availability() -> ModelDataAvailability:
+    cutoff = datetime(2018, 4, 22, 23, 59, 59, tzinfo=timezone.utc)
+    return ModelDataAvailability(
+        training_data_start=datetime(2017, 10, 17, tzinfo=timezone.utc),
+        training_data_end=datetime(2018, 2, 7, 23, 59, 59, tzinfo=timezone.utc),
+        training_outcome_cutoff=datetime(2018, 2, 7, 23, 59, 59, tzinfo=timezone.utc),
+        validation_outcome_cutoff=datetime(2018, 3, 15, 23, 59, 59, tzinfo=timezone.utc),
+        calibration_outcome_cutoff=cutoff,
+        model_data_cutoff=cutoff,
+        artifact_created_at=None,
+        target_definition="synthetic unit-test target",
+        feature_schema_version="test",
+        dataset_fingerprint="fixture",
+        quantile_levels=(0.1, 0.5, 0.9),
+        calibration_method="fixture",
+        synthetic_status=True,
+    )
 
 
 def post(
@@ -165,7 +187,11 @@ def test_multiple_deliverables_keep_distinct_item_ids_and_creator_history(monkey
     monkeypatch.setattr(
         prediction_module,
         "_load_real_bundle",
-        lambda artifacts_dir: {"models": models, "metadata": metadata},
+        lambda artifacts_dir: {
+            "models": models,
+            "metadata": metadata,
+            "availability": fixture_availability(),
+        },
     )
     monkeypatch.setattr(prediction_module, "_load_history_table", lambda: data)
 
@@ -253,7 +279,7 @@ def test_mapping_without_genuine_linkage_attestation_is_rejected():
         )
 
 
-def test_duplicate_posts_are_counted_once_using_latest_cutoff_safe_observation():
+def test_duplicate_posts_use_earliest_observation_snapshot():
     data = history_frame(
         post("cr_001", "post-1", 100, observed_at="2025-12-08T00:00:00Z"),
         post("cr_001", "post-1", 150, observed_at="2025-12-09T00:00:00Z"),
@@ -262,7 +288,7 @@ def test_duplicate_posts_are_counted_once_using_latest_cutoff_safe_observation()
     lookup = get_creator_history("cr_001", CUTOFF, data)
 
     assert lookup.eligible_record_count == 1
-    assert lookup.records.iloc[0]["target_views"] == 150
+    assert lookup.records.iloc[0]["target_views"] == 100
     assert count_eligible_historical_records(data, CUTOFF) == 1
 
 
@@ -362,6 +388,7 @@ def test_different_valid_history_produces_different_model_feature_vectors(monkey
 
     bundle = {
         "models": {name: CaptureModel() for name in ("q10", "q50", "q90")},
+        "availability": fixture_availability(),
         "metadata": {
             "calibration_q_hat_log1p": 0.1,
             "features": FEATURES,
@@ -410,6 +437,7 @@ def test_missing_history_uses_missing_features_and_explicit_contract_placeholder
         "_load_real_bundle",
         lambda artifacts_dir: {
             "models": {name: CaptureModel() for name in ("q10", "q50", "q90")},
+            "availability": fixture_availability(),
             "metadata": {
                 "calibration_q_hat_log1p": 0.1,
                 "features": FEATURES,

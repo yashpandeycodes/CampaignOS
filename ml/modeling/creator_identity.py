@@ -4,17 +4,23 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime
 from enum import Enum
 from typing import Iterable, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
 
+from ml.modeling.temporal_validation import (
+    TemporalValidationError,
+    parse_cutoff,
+    validate_historical_feature_cutoff,
+    validate_utc_timestamp,
+)
+
 
 _STABLE_ID = re.compile(r"cr_[A-Za-z0-9][A-Za-z0-9_.-]{0,122}\Z")
 _OPAQUE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
-_DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
 
 
 class CreatorIdentityError(ValueError):
@@ -232,36 +238,17 @@ def detect_unmatched_identifiers(
 
 
 def _parse_cutoff(value: object) -> pd.Timestamp:
-    if isinstance(value, datetime):
-        timestamp = pd.Timestamp(value)
-        if timestamp.tzinfo is None:
-            raise ValueError("as_of_date datetime must include a timezone")
-        return timestamp.tz_convert("UTC")
-    if isinstance(value, date):
-        return pd.Timestamp(datetime.combine(value, time.max, tzinfo=timezone.utc))
-    if isinstance(value, str) and _DATE_ONLY.fullmatch(value):
-        return pd.Timestamp(datetime.combine(date.fromisoformat(value), time.max, tzinfo=timezone.utc))
-    if isinstance(value, str):
-        try:
-            timestamp = pd.Timestamp(value)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("as_of_date must be a date or timezone-aware ISO 8601 timestamp") from exc
-        if timestamp.tzinfo is None:
-            raise ValueError("as_of_date timestamp must include a timezone")
-        return timestamp.tz_convert("UTC")
-    raise ValueError("as_of_date must be a date or timezone-aware ISO 8601 timestamp")
+    try:
+        return pd.Timestamp(parse_cutoff(value, field_name="as_of_date"))
+    except TemporalValidationError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _parse_history_timestamp(value: object) -> pd.Timestamp | None:
-    if not isinstance(value, (str, datetime, pd.Timestamp)):
-        return None
     try:
-        timestamp = pd.Timestamp(value)
-    except (TypeError, ValueError):
+        return pd.Timestamp(validate_utc_timestamp(value, field_name="history timestamp"))
+    except TemporalValidationError:
         return None
-    if pd.isna(timestamp) or timestamp.tzinfo is None:
-        return None
-    return timestamp.tz_convert("UTC")
 
 
 def _empty_records() -> pd.DataFrame:
@@ -273,6 +260,8 @@ def _empty_records() -> pd.DataFrame:
 def _eligible_rows(
     source_rows: Iterable[Mapping[str, object]],
     cutoff: pd.Timestamp,
+    *,
+    current_target_post_id: str | None = None,
 ) -> pd.DataFrame:
     valid_rows: list[dict[str, object]] = []
     for row in source_rows:
@@ -287,7 +276,7 @@ def _eligible_rows(
             observed = _parse_history_timestamp(row["target_observed_at"])
             if published is None or observed is None:
                 continue
-            if published > cutoff or observed > cutoff or observed < published:
+            if observed <= published:
                 continue
             if "target_metric" in row and row["target_metric"] != "views":
                 continue
@@ -298,6 +287,8 @@ def _eligible_rows(
                 continue
             views = float(views)
             if not np.isfinite(views) or views < 0:
+                continue
+            if post_id == current_target_post_id:
                 continue
         except (KeyError, TypeError, ValueError, OverflowError):
             continue
@@ -345,15 +336,34 @@ def _eligible_rows(
                 "duplicate post observations conflict at the same timestamp"
             )
 
-    return (
+    selected_snapshots = (
         eligible.sort_values(
-            ["target_observed_at", "published_at"],
-            ascending=[False, False],
+            ["target_observed_at", "creator_id", "post_id"],
+            ascending=[True, True, True],
             kind="mergesort",
         )
         .drop_duplicates(["creator_id", "post_id"], keep="first")
-        .reset_index(drop=True)
     )
+    cutoff_safe = []
+    for row in selected_snapshots.to_dict(orient="records"):
+        if validate_historical_feature_cutoff(
+            row["published_at"],
+            row["target_observed_at"],
+            cutoff,
+            outcome_valid=True,
+            target_compatible=True,
+            post_id=row["post_id"],
+            current_target_post_id=current_target_post_id,
+        ):
+            cutoff_safe.append(row)
+    if not cutoff_safe:
+        return selected_snapshots.iloc[0:0].reset_index(drop=True)
+
+    return pd.DataFrame(cutoff_safe).sort_values(
+        ["published_at", "post_id"],
+        ascending=[False, True],
+        kind="mergesort",
+    ).reset_index(drop=True)
 
 
 def count_eligible_historical_records(
@@ -388,6 +398,7 @@ def get_creator_history(
     *,
     creator_catalog: object = None,
     authorized_mapping: AuthorizedCreatorMapping | None = None,
+    current_target_post_id: str | None = None,
 ) -> CreatorHistoryLookup:
     """Return exact-identity, target-compatible, cutoff-safe unique post history.
 
@@ -437,7 +448,11 @@ def get_creator_history(
     if not known:
         return CreatorHistoryLookup(HistoryStatus.UNKNOWN_CREATOR, _empty_records())
 
-    eligible = _eligible_rows(exact_rows.to_dict(orient="records"), cutoff)
+    eligible = _eligible_rows(
+        exact_rows.to_dict(orient="records"),
+        cutoff,
+        current_target_post_id=current_target_post_id,
+    )
     if eligible.empty:
         return CreatorHistoryLookup(HistoryStatus.KNOWN_NO_ELIGIBLE_HISTORY, _empty_records())
 

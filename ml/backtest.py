@@ -7,6 +7,7 @@ Usage:
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +18,14 @@ from catboost import CatBoostRegressor
 from ml.calibrate import apply_calibrated_bounds
 from ml.evaluate import compute_interval_metrics, compute_regression_metrics
 from ml.modeling.data_loader import REAL, ROOT, features, load
+from ml.modeling.temporal_validation import (
+    load_model_data_availability,
+    validate_model_eligibility_for_inference,
+    validate_utc_timestamp,
+)
 
 ARTIFACTS_DIR = ROOT / "artifacts" / "ml"
+_LOGGER = logging.getLogger(__name__)
 SIMULATED_BUDGET_INR = 1_000_000
 SIMULATED_COST_PER_POST_INR = 100_000  # Clearly labeled simulated flat proxy price
 
@@ -33,9 +40,31 @@ def run_backtest(
     Because USvideos.csv contains no creator pricing, cost_per_post_inr and budget_inr
     are explicitly labeled SIMULATED. This is a ranking proxy backtest, not causal ROI.
     """
-    frames, manifest = load(REAL, real=True, include_test=True)
-    test_df = frames["test"].copy().reset_index(drop=True)
     meta = json.loads((artifacts_dir / "model_metadata.json").read_text(encoding="utf-8"))
+    manifest = json.loads((REAL / "split_manifest.json").read_text(encoding="utf-8"))
+    availability = load_model_data_availability(meta, manifest)
+    for issue in availability.compatibility_issues:
+        _LOGGER.warning("Model temporal metadata compatibility issue: %s", issue)
+
+    test_prediction_times = pd.read_parquet(
+        REAL / "test.parquet",
+        columns=["prediction_at"],
+    )["prediction_at"]
+    if test_prediction_times.empty:
+        raise ValueError("Test split has no prediction timestamps")
+    earliest_test_prediction = min(
+        validate_utc_timestamp(value, field_name="test.prediction_at")
+        for value in test_prediction_times.tolist()
+    )
+    validate_model_eligibility_for_inference(earliest_test_prediction, availability)
+
+    frames, loaded_manifest = load(REAL, real=True, include_test=True)
+    if loaded_manifest.get("dataset_fingerprint") != manifest.get("dataset_fingerprint"):
+        raise ValueError("Dataset manifest changed while preparing the backtest")
+    test_df = frames["test"].copy().reset_index(drop=True)
+    for prediction_at in test_df["prediction_at"].tolist():
+        validate_model_eligibility_for_inference(prediction_at, availability)
+
     q_hat = float(meta["calibration_q_hat_log1p"])
     fallback = float(meta["train_cold_start_median_fallback_views"])
 
