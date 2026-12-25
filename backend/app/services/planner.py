@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime, timezone
+from typing import Any
 
 from backend.app.agents.base import TopicTimeBucket
 from backend.app.agents.campaign_auditor import CampaignAuditorAgent
@@ -117,8 +118,13 @@ class PlannerService:
         objective_override: str | None = None,
         topics_avoid: list[str] | None = None,
         asked_about_creator_id: str | None = None,
+        pre_parsed_goal: Any = None,
     ) -> CampaignPlanResponse:
-        parsed = self._llm_client.parse_goal(goal_text, budget_inr)
+        parsed = (
+            pre_parsed_goal
+            if pre_parsed_goal is not None
+            else self._llm_client.parse_goal(goal_text, budget_inr)
+        )
         interpreted = parsed.interpreted_goal
         if objective_override in ("views", "engagement", "balanced"):
             interpreted = interpreted.model_copy(update={"objective": objective_override})
@@ -260,9 +266,12 @@ class PlannerService:
         goal_text = request.goal_text
         budget_inr = request.budget_inr
 
-        # Allow budget extraction from natural language goal_text if omitted.
+        # Allow budget extraction from natural language goal_text if omitted (reuse parsed result
+        # so _generate_draft does NOT make a second redundant LLM API call).
+        pre_parsed_goal = None
         if budget_inr is None and goal_text and len(goal_text.strip()) >= 5:
-            budget_inr = self._llm_client.parse_goal(goal_text, None).inferred_budget_inr
+            pre_parsed_goal = self._llm_client.parse_goal(goal_text, None)
+            budget_inr = pre_parsed_goal.inferred_budget_inr
 
         questions = self._missing_questions(goal_text, budget_inr)
         if questions:
@@ -309,6 +318,7 @@ class PlannerService:
             constraints=constraints,
             objective_override=request.objective,
             topics_avoid=list(request.brand_context.topics_avoid) if request.brand_context else [],
+            pre_parsed_goal=pre_parsed_goal,
         )
 
     def get_plan(self, plan_id: str) -> CampaignPlanResponse:
