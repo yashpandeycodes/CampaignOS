@@ -302,6 +302,8 @@ class GroundedLLMClient:
         self._refinement_parser = refinement_parser
         self._fallback_client = fallback_client or MockLLMClient()
         self._allow_mock_fallback = allow_mock_fallback
+        self._base_provider_name = provider_name
+        self._base_is_mock = is_mock
         self.provider_name = provider_name
         self.is_mock = is_mock
         self.last_fallback_warning: str | None = None
@@ -350,6 +352,8 @@ class GroundedLLMClient:
             )
 
         resolved_budget = budget_inr if budget_inr is not None else parsed.inferred_budget_inr
+        self.provider_name = self._base_provider_name
+        self.is_mock = self._base_is_mock
         self.last_fallback_warning = None
         return ParsedGoalResult(
             interpreted_goal=InterpretedGoal(
@@ -407,6 +411,8 @@ class GroundedLLMClient:
                 "provider_or_validation_error",
             )
 
+        self.provider_name = self._base_provider_name
+        self.is_mock = self._base_is_mock
         self.last_fallback_warning = None
         return ParsedRefinementResult(
             budget_inr=parsed.budget_inr,
@@ -441,7 +447,8 @@ class GroundedLLMClient:
         ]
 
         # Delegate per-creator explanation strictly to Member 4's grounded PredictionExplainer.
-        used_mock = self.is_mock
+        used_mock = self._base_is_mock
+        had_fallback = False
         for item in allocation.allocations:
             pred = predictions_by_creator.get(item.creator_id) if predictions_by_creator else None
             if pred is not None:
@@ -457,6 +464,7 @@ class GroundedLLMClient:
                             "explainer_error",
                         )
                     used_mock = True
+                    had_fallback = True
                     self.last_fallback_warning = "Explainer failed; fallback summary used."
                     why.append(
                         f"Creator {item.creator_id}: {item.posts_allocated} post(s) allocated "
@@ -475,6 +483,11 @@ class GroundedLLMClient:
             if skipped_match:
                 why.append(f"Regarding {asked_about_creator_id}: {skipped_match.reason}")
 
+        if had_fallback:
+            self.provider_name = "mock_stub_fallback"
+        else:
+            self.provider_name = self._base_provider_name
+            self.last_fallback_warning = None
         self.is_mock = used_mock
         notice = (
             "CONTAINS MOCK LLM EXPLANATION: Generated deterministically without inventing numbers."
