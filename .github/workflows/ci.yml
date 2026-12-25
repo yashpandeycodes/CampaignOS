@@ -2,9 +2,9 @@ name: CampaignOS CI
 
 on:
   pull_request:
-    branches: [MLdev, main]
+    branches: [MLdev, main, yash]
   push:
-    branches: [MLdev, main, "feat/**"]
+    branches: [MLdev, main, yash, "feat/**"]
 
 jobs:
   python-tests:
@@ -21,19 +21,47 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pytest numpy pandas pyarrow scikit-learn catboost jsonschema
+          python -m pip install -r requirements.txt
 
-      - name: Run LLM explainer unit tests
-        run: python -m pytest backend/tests/unit/test_llm_explainer.py -v
+      - name: Run full backend unit tests (includes OR-Tools, agents, LLM, ML adapter, SQLite, evaluation)
+        run: python -m pytest backend/tests/unit -v
 
-      - name: Run ML modeling tests (if present)
+      - name: Run ML modeling tests
         run: |
           if [ -d ml/modeling/tests ]; then
             python -m pytest ml/modeling/tests -q
           fi
 
-      - name: Run Member 1A data pipeline tests (if processed data is present)
+      - name: Run Member 1 data & contract tests
         run: |
-          if [ -f data/processed/split_manifest.json ] && [ -f ml/tests/test_data_pipeline.py ]; then
-            python -m pytest ml/tests/test_data_pipeline.py -v
+          if [ -f data/processed/split_manifest.json ] && [ -d ml/tests ]; then
+            python -m pytest ml/tests -v
           fi
+
+  web-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Verify contracts sync
+        run: npm run contracts:verify
+
+      - name: Typecheck
+        run: npx next typegen && npm run typecheck
+
+      - name: Run web unit tests
+        run: npm test

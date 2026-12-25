@@ -102,7 +102,11 @@ _KNOWN_TOPICS = (
 
 
 def _extract_budget_inr(text: str) -> int | None:
-    lakh_match = re.search(r"(\d+(?:\.\d+)?)\s*lakh", text, flags=re.IGNORECASE)
+    lakh_match = re.search(
+        r"(?:₹|inr\s*|rs\.?\s*)?(\d+(?:\.\d+)?)\s*(?:lakhs?|lacs?|l)\b",
+        text,
+        flags=re.IGNORECASE,
+    )
     if lakh_match:
         return int(round(float(lakh_match.group(1)) * 100_000))
     rupee_match = re.search(r"(?:₹|inr\s*|rs\.?\s*)([\d,]+)", text, flags=re.IGNORECASE)
