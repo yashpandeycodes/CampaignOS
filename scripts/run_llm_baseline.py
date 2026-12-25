@@ -2,14 +2,16 @@
 
 Given the exact same 6 features used by CatBoost (never sending creator names
 or target values), asks Gemini to predict ``target_views`` and computes MAE,
-RMSE, and WAPE honestly.
+RMSE, and WAPE honestly—alongside same-subset recent-mean and recent-median
+baselines for an apples-to-apples comparison.
 
-Uses Python standard library only (no extra dependencies).
+Uses Python standard library only (no extra dependencies for CSV/JSONL input).
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import os
@@ -28,6 +30,7 @@ FEATURE_COLUMNS = (
     "format",
 )
 DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+DEFAULT_MANIFEST = Path("data/processed/split_manifest.json")
 
 
 def build_prompt(row: Mapping[str, Any]) -> str:
@@ -60,7 +63,7 @@ def parse_predicted_views(text: str) -> float:
     return value
 
 
-def compute_metrics(actuals: Sequence[float], preds: Sequence[float]) -> dict[str, float]:
+def compute_metrics(actuals: Sequence[float], preds: Sequence[float]) -> dict[str, float | int]:
     """Compute MAE, RMSE, and WAPE without fabricating values."""
     if len(actuals) != len(preds) or not actuals:
         raise ValueError("actuals and preds must be non-empty sequences of equal length")
@@ -76,6 +79,58 @@ def compute_metrics(actuals: Sequence[float], preds: Sequence[float]) -> dict[st
         "mae": round(mae, 2),
         "rmse": round(rmse, 2),
         "wape": round(wape, 6) if math.isfinite(wape) else wape,
+    }
+
+
+def resolve_dataset_fingerprint(input_path: Path, manifest_path: Path = DEFAULT_MANIFEST) -> str:
+    """Prefer ``dataset_fingerprint`` from ``split_manifest.json``; else hash input file."""
+    if manifest_path.exists():
+        meta = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+        fp = meta.get("dataset_fingerprint")
+        if fp:
+            return str(fp)
+    digest = hashlib.sha256()
+    with input_path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def build_result_payload(
+    *,
+    model: str,
+    dataset_fingerprint: str,
+    split: str,
+    total_test_rows: int,
+    requested_rows: int,
+    failed_rows: int,
+    actuals: Sequence[float],
+    llm_preds: Sequence[float],
+    mean_preds: Sequence[float],
+    median_preds: Sequence[float],
+    sampling: str = "deterministic_evenly_spaced",
+) -> dict[str, Any]:
+    """Build the exact JSON schema committed in ``reports/llm_baseline_results.json``."""
+    return {
+        "model": model,
+        "dataset_fingerprint": dataset_fingerprint,
+        "split": split,
+        "total_test_rows": total_test_rows,
+        "requested_rows": requested_rows,
+        "evaluated_rows": len(actuals),
+        "failed_rows": failed_rows,
+        "sampling": sampling,
+        "features_provided": list(FEATURE_COLUMNS),
+        "creator_names_sent": False,
+        "llm_baseline_metrics": compute_metrics(actuals, llm_preds),
+        "same_subset_recent_mean_baseline": compute_metrics(actuals, mean_preds),
+        "same_subset_recent_median_baseline": compute_metrics(actuals, median_preds),
+        "disclaimer": (
+            "LLM-only forecasting baseline run strictly on anonymized pre-publication features "
+            f"(zero creator names or targets sent) on a deterministic {requested_rows}-row sample "
+            f"of the held-out {split} split (n={total_test_rows}). "
+            "Note: cold-start rows receive recent_mean_views=0 and recent_median_views=0."
+        ),
     }
 
 
@@ -134,13 +189,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run Page 7 LLM baseline on test split.")
     parser.add_argument("--input", type=Path, default=Path("data/processed/test.parquet"))
     parser.add_argument("--output", type=Path, default=Path("reports/llm_baseline_results.json"))
-    parser.add_argument("--model", type=str, default=os.getenv("CAMPAIGNOS_LLM_MODEL") or "gemini-2.5-flash")
+    parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
+    parser.add_argument("--split", type=str, default="test")
+    parser.add_argument("--model", type=str, default=os.getenv("CAMPAIGNOS_LLM_MODEL") or "gemini-3.1-flash-lite")
     parser.add_argument("--max-rows", type=int, default=100)
-    parser.add_argument("--delay-seconds", type=float, default=0.5)
+    parser.add_argument("--delay-seconds", type=float, default=0.35)
     parser.add_argument("--dry-run", action="store_true", help="Print sample prompt without calling API.")
     args = parser.parse_args()
 
-    rows = sample_rows(load_rows(args.input), args.max_rows)
+    all_rows = load_rows(args.input)
+    rows = sample_rows(all_rows, args.max_rows)
     if not rows:
         raise ValueError("No rows loaded from input file.")
 
@@ -149,14 +207,16 @@ def main() -> None:
         print(build_prompt(rows[0]))
         return
 
-    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("CAMPAIGNOS_LLM_API_KEY")
+    api_key = os.getenv("CAMPAIGNOS_LLM_API_KEY") or os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError(
-            "Set GEMINI_API_KEY or CAMPAIGNOS_LLM_API_KEY in your environment (never commit it)."
+            "Set CAMPAIGNOS_LLM_API_KEY or GEMINI_API_KEY in your environment (never commit it)."
         )
 
     actuals: list[float] = []
-    preds: list[float] = []
+    llm_preds: list[float] = []
+    mean_preds: list[float] = []
+    median_preds: list[float] = []
     failures = 0
 
     for idx, row in enumerate(rows, start=1):
@@ -165,28 +225,27 @@ def main() -> None:
             raw_text = call_gemini(prompt, api_key=api_key, model=args.model)
             pred = parse_predicted_views(raw_text)
             actuals.append(float(row["target_views"]))
-            preds.append(pred)
+            llm_preds.append(pred)
+            mean_preds.append(float(row["recent_mean_views"]))
+            median_preds.append(float(row["recent_median_views"]))
         except Exception as exc:
             failures += 1
             print(f"[{idx}/{len(rows)}] skipped due to error: {exc}")
         if args.delay_seconds > 0 and idx < len(rows):
             time.sleep(args.delay_seconds)
 
-    metrics = compute_metrics(actuals, preds)
-    result = {
-        "model": args.model,
-        "input_file": str(args.input),
-        "requested_rows": len(rows),
-        "evaluated_rows": metrics["n_rows"],
-        "failed_rows": failures,
-        "features_provided": list(FEATURE_COLUMNS),
-        "creator_names_sent": False,
-        "metrics": metrics,
-        "disclaimer": (
-            "LLM baseline queried strictly on pre-publication anonymized features "
-            "for honest comparison against CatBoost (Page 7 requirement)."
-        ),
-    }
+    result = build_result_payload(
+        model=args.model,
+        dataset_fingerprint=resolve_dataset_fingerprint(args.input, args.manifest),
+        split=args.split,
+        total_test_rows=len(all_rows),
+        requested_rows=len(rows),
+        failed_rows=failures,
+        actuals=actuals,
+        llm_preds=llm_preds,
+        mean_preds=mean_preds,
+        median_preds=median_preds,
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result, indent=2))
