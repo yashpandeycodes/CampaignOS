@@ -386,7 +386,12 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
   const [verifyStatus, setVerifyStatus] = useState<DraftVerificationStatus>("idle");
   const [verifyError, setVerifyError] = useState<string | null>(null);
-  const [workspaceView, setWorkspaceView] = useState<"brief" | "plan">(() =>
+  const [workspaceView, setWorkspaceView] = useState<"brief" | "plan" | "evaluation">(() =>
+    options.initialPlan?.status === "draft" || options.initialPlan?.status === "approved"
+      ? "plan"
+      : "brief",
+  );
+  const [preEvaluationView, setPreEvaluationView] = useState<"brief" | "plan">(() =>
     options.initialPlan?.status === "draft" || options.initialPlan?.status === "approved"
       ? "plan"
       : "brief",
@@ -1530,15 +1535,32 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
   );
 
   const switchToBrief = useCallback(() => {
+    setPreEvaluationView("brief");
     setWorkspaceView("brief");
   }, []);
 
   const switchToPlan = useCallback(() => {
     if (plan && (plan.status === "draft" || plan.status === "approved")) {
+      setPreEvaluationView("plan");
       setWorkspaceView("plan");
       setUiStatus("draft_ready");
     }
   }, [plan]);
+
+  const switchToEvaluation = useCallback(() => {
+    if (workspaceView !== "evaluation") {
+      setPreEvaluationView(workspaceView);
+    }
+    setWorkspaceView("evaluation");
+  }, [workspaceView]);
+
+  const returnFromEvaluation = useCallback(() => {
+    if (plan && (plan.status === "draft" || plan.status === "approved")) {
+      setWorkspaceView(preEvaluationView);
+      return;
+    }
+    setWorkspaceView("brief");
+  }, [plan, preEvaluationView]);
 
   const editBrief = useCallback(() => {
     planSeqRef.current += 1;
@@ -1617,6 +1639,7 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     setRefinementActivities([]);
     setVerifyStatus("idle");
     setVerifyError(null);
+    setPreEvaluationView("brief");
     setWorkspaceView("brief");
     setUiStatus("idle");
   }, []);
@@ -1632,6 +1655,7 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     retryHealth: checkHealth,
     uiStatus,
     workspaceView,
+    preEvaluationView,
     brief,
     selectedExampleId,
     plan: displayedPlan,
@@ -1673,6 +1697,8 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     verifySavedPlan,
     switchToBrief,
     switchToPlan,
+    switchToEvaluation,
+    returnFromEvaluation,
     editBrief,
     reset,
     updateRefinementInstruction,

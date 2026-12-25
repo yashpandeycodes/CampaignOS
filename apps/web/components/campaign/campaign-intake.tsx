@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { HelpCircle, RotateCcw } from "lucide-react";
 import { BackendStatus } from "@/components/campaign/backend-status";
 import { BriefComposer, type ComposerStatusNotice } from "@/components/campaign/brief-composer";
 import { ClarificationPanel } from "@/components/campaign/clarification-panel";
 import { ExamplePrompts, type ExamplePromptItem } from "@/components/campaign/example-prompts";
 import { SpecialistAgents } from "@/components/campaign/specialist-agents";
+import { ModelEvaluationView } from "@/components/evaluation";
 import { CampaignWorkspace, DecisionContextPanel } from "@/components/workspace";
 import { AppShell, DecisionRegion, WorkspaceHeader } from "@/components/layout";
 import { Button, Dialog, Divider } from "@/components/ui";
+import {
+  buildModelEvaluationViewModel,
+  DEFAULT_EVALUATION_ARTIFACTS,
+} from "@/lib/evaluation-adapter";
 import {
   useCampaignIntake,
   type HealthStatus,
@@ -17,12 +22,14 @@ import {
 } from "@/lib/hooks/use-campaign-intake";
 import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
 import type { CampaignPlanResponse } from "@/types/contracts";
+import type { EvaluationArtifactBundle } from "@/types/evaluation";
 
 export interface CampaignIntakeProps {
   integrationAvailable?: boolean;
   initialBrief?: string;
   initialPlan?: CampaignPlanResponse | null;
   services?: Partial<IntakeServices>;
+  evaluationArtifacts?: EvaluationArtifactBundle;
 }
 
 function CampaignLogoMark() {
@@ -83,6 +90,7 @@ export function CampaignIntake({
   initialBrief = "",
   initialPlan = null,
   services,
+  evaluationArtifacts,
 }: CampaignIntakeProps) {
   const intake = useCampaignIntake({
     initialBrief,
@@ -162,21 +170,44 @@ export function CampaignIntake({
     });
   };
 
+  const evaluationModel = useMemo(
+    () =>
+      buildModelEvaluationViewModel(evaluationArtifacts ?? DEFAULT_EVALUATION_ARTIFACTS, {
+        health: intake.health,
+        activePlan: intake.plan,
+      }),
+    [evaluationArtifacts, intake.health, intake.plan],
+  );
+
   const statusNotice = buildStatusNotice(intake.healthStatus, intake.healthError);
+  const showEvaluation = intake.workspaceView === "evaluation";
   const hasDraftPlan =
     Boolean(intake.plan) &&
     (intake.plan?.status === "draft" || intake.plan?.status === "approved");
   const showClarification =
     Boolean(intake.plan) &&
+    !showEvaluation &&
     (intake.uiStatus === "needs_clarification" ||
       intake.uiStatus === "submitting_clarification" ||
       (intake.uiStatus === "error" && intake.errorState?.origin === "clarification"));
   const showWorkspace =
     hasDraftPlan && intake.workspaceView === "plan" && !showClarification && Boolean(intake.plan);
 
-  const headerSubtitle = showWorkspace && intake.plan
-    ? `Campaign ${intake.plan.campaign_id} · ${intake.plan.status === "approved" ? "Approved plan" : "Draft workspace"}`
-    : undefined;
+  const evaluationReturnLabel = hasDraftPlan
+    ? intake.preEvaluationView === "brief"
+      ? "Back to campaign brief"
+      : intake.plan?.status === "approved"
+        ? "Return to approved plan"
+        : "Return to current plan"
+    : intake.plan?.status === "needs_clarification"
+      ? "Resume clarification"
+      : "Back to campaign brief";
+
+  const headerSubtitle = showEvaluation
+    ? "Model evaluation & calibration"
+    : showWorkspace && intake.plan
+      ? `Campaign ${intake.plan.campaign_id} · ${intake.plan.status === "approved" ? "Approved plan" : "Draft workspace"}`
+      : undefined;
 
   return (
     <AppShell
@@ -186,30 +217,32 @@ export function CampaignIntake({
           subtitle={headerSubtitle}
           brandMark={<CampaignLogoMark />}
           navigation={
-            hasDraftPlan ? (
-              <nav
-                aria-label="Workspace views"
-                className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-border bg-subtle p-0.5"
+            <nav
+              aria-label="Workspace views"
+              className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-border bg-subtle p-0.5"
+            >
+              <button
+                type="button"
+                aria-current={intake.workspaceView === "brief" ? "page" : undefined}
+                onClick={() => {
+                  intake.switchToBrief();
+                  window.requestAnimationFrame(() => {
+                    composerRef.current?.focus();
+                  });
+                }}
+                className={cn(
+                  "cursor-pointer rounded-[var(--radius-sm)] px-3 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
+                  FOCUS_RING_CLASS,
+                  intake.workspaceView === "brief"
+                    ? "bg-surface text-foreground shadow-xs"
+                    : "text-secondary-text hover:text-foreground",
+                )}
               >
-                <button
-                  type="button"
-                  aria-current={intake.workspaceView === "brief" ? "page" : undefined}
-                  onClick={() => {
-                    intake.switchToBrief();
-                    window.requestAnimationFrame(() => {
-                      composerRef.current?.focus();
-                    });
-                  }}
-                  className={cn(
-                    "cursor-pointer rounded-[var(--radius-sm)] px-3 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
-                    FOCUS_RING_CLASS,
-                    intake.workspaceView === "brief"
-                      ? "bg-surface text-foreground shadow-xs"
-                      : "text-secondary-text hover:text-foreground",
-                  )}
-                >
-                  Brief
-                </button>
+                {!hasDraftPlan && intake.plan?.status === "needs_clarification"
+                  ? "Clarification"
+                  : "Brief"}
+              </button>
+              {hasDraftPlan ? (
                 <button
                   type="button"
                   aria-current={intake.workspaceView === "plan" ? "page" : undefined}
@@ -224,8 +257,22 @@ export function CampaignIntake({
                 >
                   Current plan
                 </button>
-              </nav>
-            ) : undefined
+              ) : null}
+              <button
+                type="button"
+                aria-current={intake.workspaceView === "evaluation" ? "page" : undefined}
+                onClick={intake.switchToEvaluation}
+                className={cn(
+                  "cursor-pointer rounded-[var(--radius-sm)] px-3 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
+                  FOCUS_RING_CLASS,
+                  intake.workspaceView === "evaluation"
+                    ? "bg-surface text-foreground shadow-xs"
+                    : "text-secondary-text hover:text-foreground",
+                )}
+              >
+                Model evaluation
+              </button>
+            </nav>
           }
           actions={
             <div className="flex flex-wrap items-center gap-2">
@@ -266,13 +313,14 @@ export function CampaignIntake({
             collapsed={contextCollapsed}
             onCollapsedChange={setContextCollapsed}
             refinementActivities={intake.refinementActivities}
+            onOpenModelEvaluation={intake.switchToEvaluation}
           />
         ) : undefined
       }
-      contentClassName={showWorkspace ? "py-6 sm:py-8" : "max-w-3xl py-6 sm:py-9"}
+      contentClassName={showWorkspace || showEvaluation ? "py-6 sm:py-8" : "max-w-3xl py-6 sm:py-9"}
     >
       <DecisionRegion className="space-y-6">
-        {!showWorkspace ? (
+        {!showWorkspace && !showEvaluation ? (
           <div className="space-y-1.5">
             <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-[28px] sm:leading-tight">
               What are we planning today?
@@ -284,7 +332,13 @@ export function CampaignIntake({
           </div>
         ) : null}
 
-        {showWorkspace && intake.plan ? (
+        {showEvaluation ? (
+          <ModelEvaluationView
+            evaluation={evaluationModel}
+            returnLabel={evaluationReturnLabel}
+            onReturnToCampaign={intake.returnFromEvaluation}
+          />
+        ) : showWorkspace && intake.plan ? (
           <CampaignWorkspace
             plan={intake.plan}
             originalBrief={intake.brief}

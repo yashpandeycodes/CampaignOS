@@ -11,7 +11,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "contracts:sync": "node scripts/sync-contracts.mjs",
-    "contracts:verify": "node scripts/sync-contracts.mjs --check"
+    "contracts:verify": "node scripts/sync-contracts.mjs --check",
+    "evidence:sync": "node scripts/sync-ml-evidence.mjs",
+    "evidence:verify": "node scripts/sync-ml-evidence.mjs --check"
   },
   "dependencies": {
     "ajv": "^8.20.0",

@@ -1,6 +1,6 @@
 # CampaignOS Frontend — Phase Status (`apps/web/`)
 
-## Current Status: Phase 8 Complete (ML Evaluation Visualization Pending Phase 9)
+## Current Status: Phase 9 Complete (Full End-to-End Integration Testing Pending Phase 10)
 
 ### Phase 0A — Read-Only Repository Inspection
 - **Status:** Done (approved).
@@ -56,5 +56,20 @@
   - Live backend remains on `ml_mode: "mock"`, `llm_mode: "mock"`, `optimizer_mode: "ortools"`, `creator_data_source: "simulated"`.
   - Built-in automated browser preview to `http://localhost:3099` / `http://localhost:8000` is blocked by sandbox origin rules; manual desktop/mobile browser walkthrough recommended before final demo.
 
+### Phase 9 — ML Evaluation & Scientific Rigor Presentation (`apps/web/` Only)
+- **Status:** Implemented and verified via `contracts:verify`, `evidence:verify`, `typecheck`, `lint`, `vitest`, `next build`, and independent UX Reviewer audit.
+- **Delivered:**
+  - `scripts/sync-ml-evidence.mjs` & `package.json` (`evidence:sync`, `evidence:verify`): reproducible allowlisted synchronization & SHA-256 verification of anonymized aggregate evaluation artifacts (`artifacts/ml/evaluation_metrics.json`, `artifacts/ml/backtest_report.json`, `artifacts/ml/model_metadata.json`, `data/processed/split_manifest.json` -> `data/ml-evidence/`) with zero raw datasets, `.cbm` binaries, or local host paths.
+  - `types/evaluation.ts` & `lib/validation/evaluation-validator.ts`: Ajv Draft `2020-12` + semantic invariant validator enforcing SHA-256 fingerprint parity, model-version identity parity, non-synthetic reviewed splits (`5,516` unique posts: `3,437` train / `682` validation / `576` calibration / `821` test), strict chronological split non-overlap (`2018-04-22T23:59:59+00:00` derived cutoff), non-negative rates/errors, backtest accounting (`10` posts × `₹1,00,000` = `₹10,00,000`), and local path leakage guards.
+  - `lib/evaluation-adapter.ts`: typed adapter mapping validated evaluation metrics (`[0,1]` decimal rates, floating-point views, 4-decimal simulated CPV), documented `CREATOR_ALIGNMENT.md` (`0 / 7` simulated catalog match across `1,969` historical channel IDs at `2018-04-22`), `"LLM baseline evaluation unavailable"` disclosure, absent follower-first backtest baseline disclosure, and active mock runtime vs offline trained-model distinction.
+  - `components/evaluation/metric-comparison-bar.tsx`, `components/evaluation/model-evaluation-view.tsx`, `components/evaluation/index.ts`: 6-section decision-supporting evaluation view (`Model & Evaluation Context`, `Historical Baseline & LLM Comparison` with `Overall`/`Warm history`/`Cold start` tabs & `"↓ Lower is better"`, `Prediction Interval Calibration & Cold-Start` with `80%` nominal dashed target marker, `Temporal Validity & Identity Alignment`, `Proxy Budget Allocation Backtest` with explicit simulated flat-pricing disclaimer, and `Methodology Limitations & Provenance`).
+  - `lib/hooks/use-campaign-intake.ts`, `components/workspace/decision-context-panel.tsx`, `components/campaign/campaign-intake.tsx`: added in-shell `"Model evaluation"` workspace view & `DecisionContextPanel` shortcut (`"View benchmark & calibration"`) preserving all active campaign state (no campaign, clarification, draft, revised/compare, and approved states) without data loss.
+  - `tests/evaluation/model-evaluation.test.tsx`: 8 unit & integration tests verifying artifact invariants, error/null/cohort mismatch handling, scientific honesty disclosures, and state preservation across all navigation modes.
+- **Known Limitations:**
+  - Backend exposes no HTTP evaluation endpoint (`backend/app/services/evaluation.py` is Python-only); evaluation uses allowlisted static aggregate JSON synchronized from repository artifacts.
+  - LLM-only forecasting baseline and follower-first backtest baseline are absent in authoritative artifacts and explicitly shown as unavailable.
+  - Live backend remains on `ml_mode: "mock"`, `llm_mode: "mock"`, `optimizer_mode: "ortools"`, `creator_data_source: "simulated"`; offline evaluation covers US Trending YouTube (`USvideos.csv`), with `0 / 7` simulated catalog ID overlap.
+  - Built-in browser verification to localhost remains blocked by sandbox origin isolation.
+
 ### Next Phase (Pending Approval)
-- **Phase 9:** ML evaluation results visualization & final hackathon end-to-end polish (subject to Member 1 / Member 2 exposed evaluation artifacts and API contracts).
+- **Phase 10:** Full ML, LLM, and Backend Integration Testing (once real ML / Gemini modes and any team evaluation handoffs are ready).
