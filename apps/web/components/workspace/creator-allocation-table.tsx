@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Eye, Users } from "lucide-react";
+import { Ban, ChevronDown, Eye, Pin, Users } from "lucide-react";
 import {
   Badge,
   Button,
@@ -14,6 +14,7 @@ import {
   PanelTitle,
 } from "@/components/ui";
 import { formatInr, formatPercent, formatShortAlias, formatViewsCount } from "@/lib/formatters";
+import type { StagedCreatorConstraints } from "@/lib/hooks/use-campaign-intake";
 import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
 import type { AllocationItem, CreatorProfile, SkippedCandidate } from "@/types/contracts";
 
@@ -24,6 +25,10 @@ export interface CreatorAllocationTableProps {
   selectedCreatorId: string | null;
   onSelectCreator: (creatorId: string | null) => void;
   onInspectCreator?: (creatorId: string) => void;
+  stagedConstraints?: StagedCreatorConstraints;
+  constraintActionsDisabled?: boolean;
+  onTogglePinCreator?: (creatorId: string) => void;
+  onToggleExcludeCreator?: (creatorId: string) => void;
 }
 
 export function CreatorAllocationTable({
@@ -33,6 +38,10 @@ export function CreatorAllocationTable({
   selectedCreatorId,
   onSelectCreator,
   onInspectCreator,
+  stagedConstraints,
+  constraintActionsDisabled = false,
+  onTogglePinCreator,
+  onToggleExcludeCreator,
 }: CreatorAllocationTableProps) {
   const [skippedOpen, setSkippedOpen] = useState(false);
 
@@ -62,8 +71,8 @@ export function CreatorAllocationTable({
           />
         ) : (
           <>
-            {/* Desktop comparison table */}
-            <div className="hidden overflow-x-auto md:block">
+            {/* Desktop comparison table (xl+ to avoid narrow horizontal scroll when ContextPanel is open at lg) */}
+            <div className="hidden overflow-x-auto xl:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs font-medium text-muted-text">
@@ -151,6 +160,48 @@ export function CreatorAllocationTable({
                                 ))}
                               </div>
                             ) : null}
+                            {onTogglePinCreator || onToggleExcludeCreator ? (
+                              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                {onTogglePinCreator ? (
+                                  <button
+                                    type="button"
+                                    disabled={constraintActionsDisabled}
+                                    aria-pressed={stagedConstraints?.pinnedIds.includes(item.creator_id) ?? false}
+                                    onClick={() => onTogglePinCreator(item.creator_id)}
+                                    className={cn(
+                                      "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-medium transition-colors duration-[var(--duration-fast)] disabled:pointer-events-none disabled:opacity-50",
+                                      FOCUS_RING_CLASS,
+                                      stagedConstraints?.pinnedIds.includes(item.creator_id)
+                                        ? "border-accent-border bg-accent-tint text-accent-hover"
+                                        : "border-border bg-surface text-secondary-text hover:bg-hover hover:text-foreground",
+                                    )}
+                                    aria-label={`Keep ${formatShortAlias(item.display_alias)} (${item.creator_id}) in next plan`}
+                                  >
+                                    <Pin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                    <span>Keep in next plan</span>
+                                  </button>
+                                ) : null}
+                                {onToggleExcludeCreator ? (
+                                  <button
+                                    type="button"
+                                    disabled={constraintActionsDisabled}
+                                    aria-pressed={stagedConstraints?.excludedIds.includes(item.creator_id) ?? false}
+                                    onClick={() => onToggleExcludeCreator(item.creator_id)}
+                                    className={cn(
+                                      "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-medium transition-colors duration-[var(--duration-fast)] disabled:pointer-events-none disabled:opacity-50",
+                                      FOCUS_RING_CLASS,
+                                      stagedConstraints?.excludedIds.includes(item.creator_id)
+                                        ? "border-review-border bg-review-tint text-review-text"
+                                        : "border-border bg-surface text-secondary-text hover:bg-hover hover:text-foreground",
+                                    )}
+                                    aria-label={`Exclude ${formatShortAlias(item.display_alias)} (${item.creator_id}) from next plan`}
+                                  >
+                                    <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                    <span>Exclude from next plan</span>
+                                  </button>
+                                ) : null}
+                              </div>
+                            ) : null}
                           </div>
                         </td>
 
@@ -231,8 +282,8 @@ export function CreatorAllocationTable({
               </table>
             </div>
 
-            {/* Mobile comparison cards */}
-            <div className="space-y-3 md:hidden">
+            {/* Stacked comparison cards (mobile, tablet, and lg when ContextPanel shares row) */}
+            <div className="space-y-3 xl:hidden">
               {allocations.map((item) => {
                 const profile = creatorsById?.[item.creator_id];
                 const isSelected = selectedCreatorId === item.creator_id;
@@ -358,6 +409,48 @@ export function CreatorAllocationTable({
                     <p className="mt-2.5 border-t border-border pt-2.5 text-xs leading-relaxed text-secondary-text">
                       {item.selection_reason}
                     </p>
+                    {onTogglePinCreator || onToggleExcludeCreator ? (
+                      <div className="mt-2.5 flex flex-wrap gap-2 border-t border-border pt-2.5">
+                        {onTogglePinCreator ? (
+                          <button
+                            type="button"
+                            disabled={constraintActionsDisabled}
+                            aria-pressed={stagedConstraints?.pinnedIds.includes(item.creator_id) ?? false}
+                            onClick={() => onTogglePinCreator(item.creator_id)}
+                            className={cn(
+                              "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-1 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                              FOCUS_RING_CLASS,
+                              stagedConstraints?.pinnedIds.includes(item.creator_id)
+                                ? "border-accent-border bg-accent-tint text-accent-hover"
+                                : "border-border bg-subtle text-secondary-text hover:bg-hover",
+                            )}
+                            aria-label={`Keep ${formatShortAlias(item.display_alias)} (${item.creator_id}) in next plan`}
+                          >
+                            <Pin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <span>Keep in next plan</span>
+                          </button>
+                        ) : null}
+                        {onToggleExcludeCreator ? (
+                          <button
+                            type="button"
+                            disabled={constraintActionsDisabled}
+                            aria-pressed={stagedConstraints?.excludedIds.includes(item.creator_id) ?? false}
+                            onClick={() => onToggleExcludeCreator(item.creator_id)}
+                            className={cn(
+                              "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-1 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                              FOCUS_RING_CLASS,
+                              stagedConstraints?.excludedIds.includes(item.creator_id)
+                                ? "border-review-border bg-review-tint text-review-text"
+                                : "border-border bg-subtle text-secondary-text hover:bg-hover",
+                            )}
+                            aria-label={`Exclude ${formatShortAlias(item.display_alias)} (${item.creator_id}) from next plan`}
+                          >
+                            <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <span>Exclude from next plan</span>
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                 );
               })}
@@ -395,9 +488,30 @@ export function CreatorAllocationTable({
                   key={candidate.creator_id}
                   className="rounded-[var(--radius-md)] border border-border bg-subtle px-3.5 py-2.5 text-xs"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-foreground">{candidate.display_alias}</span>
-                    <span className="font-mono text-muted-text">{candidate.creator_id}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-foreground">{candidate.display_alias}</span>
+                      <span className="font-mono text-muted-text">{candidate.creator_id}</span>
+                    </div>
+                    {onTogglePinCreator ? (
+                      <button
+                        type="button"
+                        disabled={constraintActionsDisabled}
+                        aria-pressed={stagedConstraints?.pinnedIds.includes(candidate.creator_id) ?? false}
+                        onClick={() => onTogglePinCreator(candidate.creator_id)}
+                        className={cn(
+                          "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                          FOCUS_RING_CLASS,
+                          stagedConstraints?.pinnedIds.includes(candidate.creator_id)
+                            ? "border-accent-border bg-accent-tint text-accent-hover"
+                            : "border-border bg-surface text-secondary-text hover:bg-hover",
+                        )}
+                        aria-label={`Keep ${formatShortAlias(candidate.display_alias)} (${candidate.creator_id}) in next plan`}
+                      >
+                        <Pin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>Keep in next plan</span>
+                      </button>
+                    ) : null}
                   </div>
                   <p className="mt-1 leading-relaxed text-secondary-text">{candidate.reason}</p>
                 </li>

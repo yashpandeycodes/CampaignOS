@@ -3,6 +3,7 @@
 import { ContextPanel } from "@/components/layout";
 import { Badge, Divider } from "@/components/ui";
 import { formatIsoDate, formatObjectiveLabel } from "@/lib/formatters";
+import type { RefinementActivityItem } from "@/lib/hooks/use-campaign-intake";
 import type { CampaignPlanResponse } from "@/types/contracts";
 
 export interface DecisionContextPanelProps {
@@ -10,6 +11,7 @@ export interface DecisionContextPanelProps {
   originalBrief: string;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
+  refinementActivities?: readonly RefinementActivityItem[];
 }
 
 export function DecisionContextPanel({
@@ -17,6 +19,7 @@ export function DecisionContextPanel({
   originalBrief,
   collapsed,
   onCollapsedChange,
+  refinementActivities = [],
 }: DecisionContextPanelProps) {
   const { interpreted_goal: interpretedGoal, allocation, metadata } = plan;
 
@@ -148,9 +151,60 @@ export function DecisionContextPanel({
           </dl>
         </section>
 
+        {refinementActivities.length > 0 ? (
+          <>
+            <Divider />
+            <section aria-label="Session refinement activity" className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-medium text-muted-text">Session refinement activity</h3>
+                <Badge variant="neutral" size="sm" className="tabular-nums">
+                  {refinementActivities.length}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-muted-text">
+                Client-side session log (not persistent history).
+              </p>
+              <ul className="space-y-2">
+                {refinementActivities.slice(0, 5).map((item) => (
+                  <li
+                    key={item.id}
+                    className="rounded-[var(--radius-sm)] border border-border bg-subtle p-2 text-[11px]"
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <Badge
+                        variant={
+                          item.status === "applied"
+                            ? "positive"
+                            : item.status === "needs_clarification"
+                              ? "review"
+                              : "destructive"
+                        }
+                        size="sm"
+                      >
+                        {item.status === "applied"
+                          ? "Updated"
+                          : item.status === "needs_clarification"
+                            ? "Clarification"
+                            : "Failed"}
+                      </Badge>
+                      {item.resultPlanId ? (
+                        <span className="font-mono text-muted-text">{item.resultPlanId}</span>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 line-clamp-2 font-medium text-foreground">
+                      {item.instructionText}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </>
+        ) : null}
+
         <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3 leading-relaxed text-secondary-text">
-          Planning draft only. No creator outreach, contracts, or real financial expenditure are
-          executed.
+          {plan.status === "approved"
+            ? "Approved campaign plan. Locked from further refinements; no external outreach or expenditure is executed automatically."
+            : "Planning draft only. No creator outreach, contracts, or real financial expenditure are executed."}
         </div>
       </div>
     </ContextPanel>
