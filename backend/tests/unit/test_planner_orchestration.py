@@ -184,3 +184,42 @@ def test_budget_shorthand_and_unknown_creator_regression() -> None:
     assert unknown_plan["parent_plan_id"] == parent_id
     assert "cr_99999" in unknown_plan["clarifying_questions"][0]["question"]
     assert client.get(f"/api/v1/plans/{parent_id}").json() == draft
+
+    # Answering q_unknown_creator with another unknown ID keeps needs_clarification.
+    still_bad = client.post(
+        f"/api/v1/plans/{unknown_plan['plan_id']}/clarify",
+        json={"answers": [{"question_id": "q_unknown_creator", "answer": "cr_88888"}]},
+    )
+    assert still_bad.status_code == 200
+    assert still_bad.json()["status"] == "needs_clarification"
+    assert "cr_88888" in still_bad.json()["clarifying_questions"][0]["question"]
+    assert client.get(f"/api/v1/plans/{parent_id}").json() == draft
+
+    # Answering q_unknown_creator with a valid ID applies the pending exclusion.
+    resolved_excl = client.post(
+        f"/api/v1/plans/{unknown_plan['plan_id']}/clarify",
+        json={"answers": [{"question_id": "q_unknown_creator", "answer": "cr_003"}]},
+    )
+    assert resolved_excl.status_code == 200
+    excl_draft = resolved_excl.json()
+    assert excl_draft["status"] == "draft"
+    assert excl_draft["parent_plan_id"] == unknown_plan["plan_id"]
+    assert all(a["creator_id"] != "cr_003" for a in excl_draft["allocation"]["allocations"])
+    assert client.get(f"/api/v1/plans/{parent_id}").json() == draft
+
+    # Same flow for pending pin: "Pin cr_99999" -> clarify with "cr_003" pins cr_003.
+    unknown_pin = client.post(
+        f"/api/v1/plans/{parent_id}/refine",
+        json={"instruction_text": "Cut budget to ₹6L, pin cr_99999"},
+    ).json()
+    assert unknown_pin["status"] == "needs_clarification"
+    resolved_pin = client.post(
+        f"/api/v1/plans/{unknown_pin['plan_id']}/clarify",
+        json={"answers": [{"question_id": "q_unknown_creator", "answer": "cr_003"}]},
+    )
+    assert resolved_pin.status_code == 200
+    pin_draft = resolved_pin.json()
+    assert pin_draft["status"] == "draft"
+    assert pin_draft["allocation"]["budget_inr"] == 600_000
+    assert any(a["creator_id"] == "cr_003" for a in pin_draft["allocation"]["allocations"])
+    assert client.get(f"/api/v1/plans/{parent_id}").json() == draft
