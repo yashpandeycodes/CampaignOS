@@ -1,0 +1,38 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "dataset_fingerprint": "09b4eb71295752705e472ebefeac9d2afab4177b7a818af795dea62744a48eb2",
+  "split": "test",
+  "total_test_rows": 821,
+  "requested_rows": 100,
+  "evaluated_rows": 82,
+  "failed_rows": 18,
+  "sampling": "deterministic_evenly_spaced",
+  "features_provided": [
+    "recent_mean_views",
+    "recent_median_views",
+    "history_count",
+    "day_of_week",
+    "topic",
+    "format"
+  ],
+  "creator_names_sent": false,
+  "llm_baseline_metrics": {
+    "n_rows": 82,
+    "mae": 1113725.74,
+    "rmse": 2468727.16,
+    "wape": 0.704055
+  },
+  "same_subset_recent_mean_baseline": {
+    "n_rows": 82,
+    "mae": 1144993.31,
+    "rmse": 2473710.64,
+    "wape": 0.723821
+  },
+  "same_subset_recent_median_baseline": {
+    "n_rows": 82,
+    "mae": 1122724.19,
+    "rmse": 2494914.43,
+    "wape": 0.709743
+  },
+  "disclaimer": "LLM-only forecasting baseline run strictly on anonymized pre-publication features (zero creator names or targets sent) on a deterministic 100-row sample of the held-out test split (n=821). Note: cold-start rows receive recent_mean_views=0 and recent_median_views=0."
+}
