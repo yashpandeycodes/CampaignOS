@@ -19,6 +19,10 @@ from catboost import CatBoostRegressor
 from ml.calibrate import apply_calibrated_bounds, conformal_quantile_adjustment
 from ml.evaluate import compute_interval_metrics, compute_regression_metrics, pinball_loss
 from ml.modeling.data_loader import CATS, FEATURES, REAL, ROOT, features, load
+from ml.modeling.temporal_validation import (
+    FEATURE_SCHEMA_VERSION,
+    build_temporal_metadata,
+)
 
 ARTIFACTS_DIR = ROOT / "artifacts" / "ml"
 MODEL_NAME = "catboost_quantile_log1p"
@@ -30,6 +34,7 @@ QUANTILES: tuple[tuple[str, float], ...] = (
 )
 NOMINAL_COVERAGE = 0.80
 RANDOM_SEED = 42
+CALIBRATION_METHOD = "split_conformal_log1p_max_quantile_residual"
 
 
 def _baseline_predictions(
@@ -113,6 +118,8 @@ def train_and_evaluate(
         models[name] = model
         trees[name] = int(model.tree_count_)
 
+    artifact_created_at = datetime.now(timezone.utc)
+
     # Split conformal calibration on untouched calibration split.
     cal_q10 = models["q10"].predict(x_cal)
     cal_q50 = models["q50"].predict(x_cal)
@@ -145,7 +152,7 @@ def train_and_evaluate(
         "source": manifest["source"],
         "target_definition": manifest["target_definition"],
         "nominal_coverage": nominal_coverage,
-        "calibration_method": "split_conformal_log1p_max_quantile_residual",
+        "calibration_method": CALIBRATION_METHOD,
         "calibration_q_hat_log1p": round(q_hat, 6),
         "test_overall_calibrated": _evaluate_group(
             y_test, low_cal, p50_cal, high_cal, mean_base_test, median_base_test
@@ -179,11 +186,24 @@ def train_and_evaluate(
         ],
     }
 
+    temporal_metadata = build_temporal_metadata(
+        train_df,
+        val_df,
+        cal_df,
+        model_version=MODEL_VERSION,
+        artifact_created_at=artifact_created_at,
+        target_definition=manifest["target_definition"],
+        dataset_fingerprint=manifest["dataset_fingerprint"],
+        quantile_levels=tuple(alpha for _name, alpha in QUANTILES),
+        calibration_method=CALIBRATION_METHOD,
+        synthetic_status=bool(manifest["synthetic"]),
+        feature_schema_version=FEATURE_SCHEMA_VERSION,
+    )
     metadata: dict[str, Any] = {
         "model_name": MODEL_NAME,
         "model_version": MODEL_VERSION,
         "synthetic": False,
-        "trained_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "trained_at": artifact_created_at.isoformat().replace("+00:00", "Z"),
         "random_seed": RANDOM_SEED,
         "catboost_version": catboost.__version__,
         "numpy_version": np.__version__,
@@ -214,6 +234,7 @@ def train_and_evaluate(
             "note": "Categorical sample-sufficiency tier, distinct from 80% conformal interval coverage.",
         },
     }
+    metadata.update(temporal_metadata)
 
     (output_dir / "model_metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     (output_dir / "evaluation_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")

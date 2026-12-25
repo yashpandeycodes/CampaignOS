@@ -3,6 +3,10 @@ from pathlib import Path
 import json
 import numpy as np
 import pandas as pd
+from ml.modeling.temporal_validation import (
+    validate_chronological_split_boundaries,
+    validate_utc_timestamp,
+)
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -36,7 +40,6 @@ def load(folder, real=False, include_test=False):
         raise ValueError('Real inputs require reviewed source, target and fingerprint in data/processed')
     frames = {}
     seen = set()
-    end = None
     for name in SPLITS if include_test else SPLITS[:-1]:
         d = pd.read_parquet(folder/(name+'.parquet'))
         if d.empty or d[['post_id','creator_id']].isna().any().any():
@@ -48,16 +51,20 @@ def load(folder, real=False, include_test=False):
             raise ValueError('Repeated post')
         seen.update(ids)
         for c in DATES:
-            d[c] = pd.to_datetime(d[c],utc=True,errors='raise')
+            d[c] = pd.to_datetime(
+                [
+                    validate_utc_timestamp(value, field_name=f'{name}.{c}')
+                    for value in d[c].tolist()
+                ],
+                utc=True,
+            )
         if d[DATES].isna().any().any() or (d.prediction_at>d.published_at).any() or (d.published_at>=d.target_observed_at).any():
             raise ValueError('Invalid timestamps')
-        if end is not None and end>=d.prediction_at.min():
-            raise ValueError('Outcome overlap before '+name)
-        end = d.target_observed_at.max()
         y = pd.to_numeric(d.target_views,errors='raise').astype(float)
         if not np.isfinite(y).all() or (y<0).any() or (y%1!=0).any():
             raise ValueError('Invalid target')
         d['target_views'] = y
         features(d)
         frames[name] = d
+    validate_chronological_split_boundaries(frames)
     return frames,meta
