@@ -13,6 +13,7 @@ Real mode NEVER falls back to mock; missing or corrupt artifacts raise ModelNotR
 from __future__ import annotations
 
 import json
+import logging
 from copy import deepcopy
 from datetime import date
 from pathlib import Path
@@ -33,6 +34,10 @@ from ml.modeling.creator_identity import (
     validate_creator_identifier,
 )
 from ml.modeling.mock_predictor import predict_mock
+from ml.modeling.temporal_validation import (
+    load_model_data_availability,
+    validate_model_eligibility_for_inference,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS_DIR = ROOT / "artifacts" / "ml"
@@ -46,6 +51,7 @@ REQUIRED_ARTIFACTS = (
 
 _MODEL_CACHE: dict[str, Any] = {}
 _HISTORY_CACHE: pd.DataFrame | None = None
+_LOGGER = logging.getLogger(__name__)
 
 
 class ModelNotReadyError(RuntimeError):
@@ -83,7 +89,21 @@ def _load_real_bundle(artifacts_dir: Path = ARTIFACTS_DIR) -> dict[str, Any]:
             )
         models[qname] = model
 
-    bundle = {"models": models, "metadata": metadata}
+    manifest_path = PROCESSED_DIR / "split_manifest.json"
+    if not manifest_path.is_file():
+        raise ModelNotReadyError(
+            f"Processed dataset manifest not found: {manifest_path}"
+        )
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    availability = load_model_data_availability(metadata, manifest)
+    for issue in availability.compatibility_issues:
+        _LOGGER.warning("Model temporal metadata compatibility issue: %s", issue)
+
+    bundle = {
+        "models": models,
+        "metadata": metadata,
+        "availability": availability,
+    }
     _MODEL_CACHE[cache_key] = bundle
     return bundle
 
@@ -177,6 +197,10 @@ def _predict_official_real(
     bundle = _load_real_bundle(artifacts_dir)
     models = bundle["models"]
     meta = bundle["metadata"]
+    validate_model_eligibility_for_inference(
+        request["as_of_date"],
+        bundle["availability"],
+    )
     q_hat = float(meta["calibration_q_hat_log1p"])
     feature_cols: list[str] = list(meta["features"])
     as_of = _parse_as_of_date(request["as_of_date"])
@@ -195,6 +219,7 @@ def _predict_official_real(
             as_of,
             history,
             creator_catalog=known_creator_ids,
+            current_target_post_id=item_id,
         )
         if lookup.status == HistoryStatus.MISSING_DATASET:
             raise ModelNotReadyError("Historical dataset is unavailable for real prediction")

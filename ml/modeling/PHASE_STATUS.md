@@ -512,6 +512,106 @@ matching IDs, so real creator-specific history is still unavailable; the
 remaining work is to provide a genuinely linked anonymized catalog, not to
 invent a mapping.
 
+## Phase 5B — Temporal leakage prevention
+
+Status: implementation and regression verification complete. Existing
+artifact metadata is compatible for deriving the model data cutoff from the
+reviewed manifest and split ranges, but remains incomplete for several newer
+metadata fields.
+
+### Work completed
+
+- Added reusable UTC timestamp parsing, date-only `as_of_date` semantics,
+  chronological split validation, model-data cutoff calculation, metadata
+  compatibility checks, and `ModelUnavailableAtCutoffError`.
+- Enforced model availability in real inference and before backtest target
+  outcomes are loaded. Real mode never falls back to mock.
+- Aligned inference history eligibility and snapshot selection with the
+  existing training preprocessing rule; excluded current target posts and
+  future observations.
+- Added temporal metadata generation for future training artifacts. No model
+  was retrained and existing artifacts were not overwritten.
+- Documented timestamp conventions, cutoff, eligibility, backtesting
+  restrictions, and metadata limitations in
+  `ml/modeling/reports/TEMPORAL_VALIDITY.md`.
+
+### Verified temporal audit
+
+| Dataset/model-selection input | Latest outcome observation |
+| --- | --- |
+| Training | 2018-02-07T23:59:59Z |
+| Validation | 2018-03-15T23:59:59Z |
+| Calibration | 2018-04-22T23:59:59Z |
+| **Model data cutoff** | **2018-04-22T23:59:59Z** |
+
+The target is cumulative views at the earliest observed trending-date
+snapshot within 30 days of publication (UTC), not necessarily views at a
+fixed 30-day horizon. Date-only requests use end-of-day UTC, so the earliest
+supported contract date is `2018-04-22`. Earlier inference/backtest cutoffs
+are rejected.
+
+The artifact's `trained_at` value is not substituted for missing
+`artifact_created_at`: metadata reports `trained_at` as
+`2026-12-24T19:28:19.651323Z`; Windows reports the model files' creation and
+modification time as `2026-12-25T02:19:28Z`. The filesystem timestamp is not
+used to determine data availability. Missing legacy metadata remains an
+explicit compatibility warning rather than fabricated values. Final-test
+outcomes are excluded from the model cutoff.
+
+### Files created
+
+- `ml/modeling/temporal_validation.py`
+- `ml/modeling/tests/test_temporal_validation.py`
+- `ml/modeling/reports/TEMPORAL_VALIDITY.md`
+
+### Files modified
+
+- `ml/modeling/AGENTS.md` — documented the explicit, bounded Phase 5B
+  ownership exception.
+- `ml/modeling/creator_identity.py`
+- `ml/modeling/data_loader.py`
+- `ml/modeling/tests/test_creator_identity.py`
+- `ml/train.py`
+- `ml/predict.py`
+- `ml/backtest.py`
+
+No shared contracts, Member 1A files, Member 2 files, processed data, or
+existing model artifacts were changed.
+
+### Actual verification
+
+- Focused temporal, creator-history, and pipeline tests — **42 passed**.
+- `python -m pytest ml -q` — **83 passed**, 4 existing
+  `jsonschema.RefResolver` deprecation warnings.
+- `python -m pytest backend -q` — **46 passed**.
+- `git diff --check` — passed; only line-ending normalization warnings were
+  reported for two edited text files.
+
+No training or standalone backtest was run.
+
+### Remaining limitations
+
+- Legacy model metadata does not explicitly establish artifact creation time,
+  feature schema version, quantile levels, or calibration method; those
+  omissions are reported during loading.
+- The earliest supported date is based on verified train/validation/calibration
+  outcome cutoffs, but a historical replay still requires a model whose full
+  fitting and selection process was available by that replay date.
+- Phase 5A creator identity overlap remains unverified until Member 1A supplies
+  a matching stable anonymized catalog; see `reports/CREATOR_ALIGNMENT.md`.
+
+### Recommended commit
+
+`fix(ml): enforce temporal model availability cutoffs`
+
+### Beginner-friendly explanation
+
+The model now refuses to answer questions about dates earlier than the data it
+learned from. Historical posts count as evidence only if they were published
+before the prediction and their outcome had already been observed. The date
+limit is based on outcome availability, not when a model file happened to be
+saved. Existing incomplete metadata is surfaced instead of guessed.
+
 ### Recommended Git commit
 
 `feat(ml): prepare phase 4 prediction integration interface`
