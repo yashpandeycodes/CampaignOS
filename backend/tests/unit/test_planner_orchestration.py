@@ -141,3 +141,46 @@ def test_agent_failure_returns_standardized_500(monkeypatch) -> None:
     )
     assert resp.status_code == 500
     assert resp.json()["error"]["code"] == "INTERNAL_ERROR"
+
+
+def test_budget_shorthand_and_unknown_creator_regression() -> None:
+    client = TestClient(create_app(creators_path=SIMULATED_CREATORS))
+    draft = client.post(
+        "/api/v1/plans",
+        json={
+            "goal_text": "Sunscreen launch for college students with tutorials.",
+            "budget_inr": 1_000_000,
+            "constraints": {"max_posts_per_creator": 2},
+        },
+    ).json()
+    parent_id = draft["plan_id"]
+
+    # Bug 01: All three budget formats must yield 600,000 and exclude cr_003.
+    for instruction in (
+        "Cut budget to ₹6L, exclude cr_003",
+        "Cut budget to 6 lakh, exclude cr_003",
+        "Cut budget to ₹6,00,000, exclude cr_003",
+    ):
+        resp = client.post(
+            f"/api/v1/plans/{parent_id}/refine",
+            json={"instruction_text": instruction},
+        )
+        assert resp.status_code == 200
+        refined = resp.json()
+        assert refined["status"] == "draft"
+        assert refined["allocation"]["budget_inr"] == 600_000
+        assert refined["allocation"]["total_spend_inr"] <= 600_000
+        assert all(a["creator_id"] != "cr_003" for a in refined["allocation"]["allocations"])
+
+    # Bug 02: Unknown creator must ask for clarification and leave parent plan unchanged.
+    unknown_resp = client.post(
+        f"/api/v1/plans/{parent_id}/refine",
+        json={"instruction_text": "Exclude cr_99999"},
+    )
+    assert unknown_resp.status_code == 200
+    unknown_plan = unknown_resp.json()
+    assert unknown_plan["status"] == "needs_clarification"
+    assert unknown_plan["allocation"] is None
+    assert unknown_plan["parent_plan_id"] == parent_id
+    assert "cr_99999" in unknown_plan["clarifying_questions"][0]["question"]
+    assert client.get(f"/api/v1/plans/{parent_id}").json() == draft
