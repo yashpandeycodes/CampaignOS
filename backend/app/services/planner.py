@@ -341,6 +341,13 @@ class PlannerService:
 
         goal_text = request.goal_text if request.goal_text is not None else ctx.goal_text
         budget_inr = request.budget_inr if request.budget_inr is not None else ctx.budget_inr
+        constraints = ctx.constraints
+        asked_about_creator_id: str | None = None
+        unknown_creator_question: ClarifyingQuestion | None = None
+
+        has_unknown_creator_q = any(
+            q.question_id == "q_unknown_creator" for q in ctx.plan.clarifying_questions
+        )
 
         for ans in request.answers:
             if (
@@ -357,8 +364,57 @@ class PlannerService:
                     cleaned = ans.answer.replace(",", "").strip()
                     if cleaned.isdigit() and int(cleaned) > 0:
                         budget_inr = int(cleaned)
+            elif ans.question_id == "q_unknown_creator" and has_unknown_creator_q:
+                replacement_id = ans.answer.strip()
+                if self._store.get_creator(replacement_id) is None:
+                    valid_options = [c.creator_id for c in self._store.list_creators()]
+                    unknown_creator_question = ClarifyingQuestion(
+                        question_id="q_unknown_creator",
+                        field_target="constraint",
+                        question=(
+                            f"Unknown creator ID(s): {replacement_id}. "
+                            "Which creator from the catalog did you mean?"
+                        ),
+                        why_it_matters=(
+                            "Refinement cannot proceed with unrecognized creator IDs; "
+                            "the previous draft revision was kept unchanged."
+                        ),
+                        options=valid_options,
+                    )
+                else:
+                    new_excluded = [
+                        replacement_id if self._store.get_creator(cid) is None else cid
+                        for cid in constraints.excluded_creator_ids
+                    ]
+                    new_pinned = [
+                        replacement_id if self._store.get_creator(cid) is None else cid
+                        for cid in constraints.pinned_creator_ids
+                    ]
+                    replaced_constraint = (
+                        new_excluded != constraints.excluded_creator_ids
+                        or new_pinned != constraints.pinned_creator_ids
+                    )
+                    constraints = constraints.model_copy(
+                        update={
+                            "excluded_creator_ids": sorted(set(new_excluded)),
+                            "pinned_creator_ids": sorted(set(new_pinned)),
+                        }
+                    )
+                    if not replaced_constraint:
+                        asked_about_creator_id = replacement_id
 
         questions = self._missing_questions(goal_text, budget_inr)
+        # If q_unknown_creator was pending and not yet resolved with a valid ID, keep asking.
+        if unknown_creator_question is not None:
+            questions.append(unknown_creator_question)
+        elif has_unknown_creator_q and not any(
+            ans.question_id == "q_unknown_creator" for ans in request.answers
+        ):
+            existing_q = next(
+                q for q in ctx.plan.clarifying_questions if q.question_id == "q_unknown_creator"
+            )
+            questions.append(existing_q)
+
         if questions:
             updated = ctx.plan.model_copy(
                 update={
@@ -373,7 +429,7 @@ class PlannerService:
                     goal_text=goal_text,
                     budget_inr=budget_inr,
                     objective=ctx.objective,
-                    constraints=ctx.constraints,
+                    constraints=constraints,
                     topics_avoid=ctx.topics_avoid,
                 )
             )
@@ -385,9 +441,10 @@ class PlannerService:
             goal_text=goal_text or "",
             budget_inr=budget_inr or 0,
             as_of_date=ctx.plan.as_of_date,
-            constraints=ctx.constraints,
+            constraints=constraints,
             objective_override=ctx.objective,
             topics_avoid=ctx.topics_avoid,
+            asked_about_creator_id=asked_about_creator_id,
         )
 
     def refine_plan(self, plan_id: str, request: PlanRefineRequest) -> CampaignPlanResponse:
@@ -428,6 +485,32 @@ class PlannerService:
             else parsed.ask_about_creator_id
         )
 
+        max_posts = (
+            overrides.max_posts_per_creator
+            if overrides and overrides.max_posts_per_creator is not None
+            else (
+                parsed.max_posts_per_creator
+                if parsed.max_posts_per_creator is not None
+                else ctx.constraints.max_posts_per_creator
+            )
+        )
+        max_creators = (
+            overrides.max_creators
+            if overrides and overrides.max_creators is not None
+            else ctx.constraints.max_creators
+        )
+        objective_override = (
+            _infer_objective_from_instruction(request.instruction_text) or ctx.objective
+        )
+        new_constraints = ctx.constraints.model_copy(
+            update={
+                "excluded_creator_ids": sorted(excluded),
+                "pinned_creator_ids": sorted(pinned),
+                "max_posts_per_creator": max_posts,
+                "max_creators": max_creators,
+            }
+        )
+
         # Validate every referenced creator ID against the catalog BEFORE creating a revision.
         referenced_ids = sorted(excluded | pinned | ({asked_id} if asked_id else set()))
         unknown_ids = [cid for cid in referenced_ids if self._store.get_creator(cid) is None]
@@ -465,45 +548,19 @@ class PlannerService:
                 metadata=ctx.plan.metadata,
             )
             clarify = CampaignPlanResponse.model_validate(clarify.model_dump())
+            # Persist pending budget/objective/constraints (with unknown ID marker) so
+            # clarify_plan can apply the exact pin/exclude/budget when answered.
             self._store.save_plan_context(
                 PlanContext(
                     plan=clarify,
                     goal_text=ctx.goal_text,
-                    budget_inr=ctx.budget_inr,
-                    objective=ctx.objective,
-                    constraints=ctx.constraints,
+                    budget_inr=new_budget,
+                    objective=objective_override,
+                    constraints=new_constraints,
                     topics_avoid=ctx.topics_avoid,
                 )
             )
             return clarify
-
-        max_posts = (
-            overrides.max_posts_per_creator
-            if overrides and overrides.max_posts_per_creator is not None
-            else (
-                parsed.max_posts_per_creator
-                if parsed.max_posts_per_creator is not None
-                else ctx.constraints.max_posts_per_creator
-            )
-        )
-        max_creators = (
-            overrides.max_creators
-            if overrides and overrides.max_creators is not None
-            else ctx.constraints.max_creators
-        )
-
-        new_constraints = ctx.constraints.model_copy(
-            update={
-                "excluded_creator_ids": sorted(excluded),
-                "pinned_creator_ids": sorted(pinned),
-                "max_posts_per_creator": max_posts,
-                "max_creators": max_creators,
-            }
-        )
-
-        objective_override = (
-            _infer_objective_from_instruction(request.instruction_text) or ctx.objective
-        )
 
         return self._generate_draft(
             campaign_id=ctx.plan.campaign_id,
