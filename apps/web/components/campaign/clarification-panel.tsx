@@ -30,6 +30,7 @@ export interface ClarificationPanelProps {
   answers: Record<string, string>;
   onAnswerChange: (questionId: string, nextValue: string) => void;
   onSubmitAnswers: () => void;
+  onCancel?: () => void;
   onEditBrief: () => void;
   onRetryHealth?: () => void;
   registerTextareaRef?: (questionId: string, node: HTMLTextAreaElement | null) => void;
@@ -48,6 +49,7 @@ export function ClarificationPanel({
   answers,
   onAnswerChange,
   onSubmitAnswers,
+  onCancel,
   onEditBrief,
   onRetryHealth,
   registerTextareaRef,
@@ -88,7 +90,13 @@ export function ClarificationPanel({
   };
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} noValidate aria-label="Campaign clarification">
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      noValidate
+      aria-busy={isSubmitting}
+      aria-label="Campaign clarification"
+    >
       <Panel padding="md" className="sm:p-6">
         <PanelContent className="mt-0 space-y-5">
           {/* Preserved original brief */}
@@ -122,7 +130,7 @@ export function ClarificationPanel({
                 <Badge variant="neutral">{questions.length} questions</Badge>
               ) : null}
             </div>
-            <span className="font-mono text-xs text-muted-text">{planId}</span>
+            <span className="break-all font-mono text-xs text-muted-text">{planId}</span>
           </div>
 
           <div className="space-y-5">
@@ -173,7 +181,7 @@ export function ClarificationPanel({
                             aria-pressed={selected}
                             onClick={() => onAnswerChange(item.question_id, option)}
                             className={cn(
-                              "cursor-pointer rounded-[var(--radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-60",
+                              "min-h-8 max-w-full cursor-pointer whitespace-normal break-words rounded-[var(--radius-md)] border px-3 py-1.5 text-left text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-60",
                               FOCUS_RING_CLASS,
                               selected
                                 ? "border-accent-border bg-selected text-accent-hover"
@@ -227,6 +235,31 @@ export function ClarificationPanel({
             </kbd>{" "}
             to submit
           </p>
+
+          {isSubmitting ? (
+            <Alert
+              variant="info"
+              title="Updating plan with your clarification…"
+              description="Applying your answers across goal parsing, ML prediction, and budget optimization. With live AI active, this can take up to ~2 minutes; your inputs remain preserved."
+              action={
+                onCancel ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      onCancel();
+                      window.requestAnimationFrame(() => {
+                        formRef.current?.querySelector("textarea")?.focus();
+                      });
+                    }}
+                  >
+                    Cancel request
+                  </Button>
+                ) : null
+              }
+            />
+          ) : null}
 
           {errorMessage ? (
             <Alert

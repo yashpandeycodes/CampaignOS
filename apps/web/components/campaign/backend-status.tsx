@@ -43,7 +43,7 @@ function describeConnectedMode(health: HealthResponse): {
   }
 
   return {
-    label: `Connected · ${parts.join(" · ")}`,
+    label: parts.join(" · "),
     isFullyLive: false,
     detail,
   };
@@ -75,8 +75,18 @@ export function BackendStatus({
           dot
           title={mode.detail}
         >
-          {mode.label}
+          {mode.isFullyLive ? (
+            mode.label
+          ) : (
+            <>
+              <span className="sm:hidden" aria-hidden="true">
+                Connected
+              </span>
+              <span className="sr-only sm:not-sr-only">{`Connected · ${mode.label}`}</span>
+            </>
+          )}
         </Badge>
+        <span className="sr-only">{mode.detail}</span>
       </div>
     );
   }

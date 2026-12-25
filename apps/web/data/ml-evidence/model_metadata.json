@@ -1,0 +1,82 @@
+{
+  "model_name": "catboost_quantile_log1p",
+  "model_version": "1.0.0",
+  "synthetic": false,
+  "trained_at": "2026-12-24T19:28:19.651323Z",
+  "random_seed": 42,
+  "catboost_version": "1.2.10",
+  "numpy_version": "2.5.5",
+  "pandas_version": "3.1.2",
+  "features": [
+    "recent_mean_views",
+    "recent_median_views",
+    "history_count",
+    "day_of_week",
+    "topic",
+    "format"
+  ],
+  "categorical_features": [
+    "topic",
+    "format"
+  ],
+  "target_column": "target_views",
+  "target_transform": "log1p",
+  "nominal_coverage": 0.8,
+  "calibration_q_hat_log1p": 0.10809092196223347,
+  "train_cold_start_median_fallback_views": 161364.0,
+  "trees": {
+    "q10": 121,
+    "q50": 113,
+    "q90": 77
+  },
+  "source_manifest": {
+    "synthetic": false,
+    "schema_version": "1b-v1",
+    "source": "Trending YouTube Video Statistics (USvideos.csv mirror: github.com/bfeldhau/CS620Project, originally Kaggle)",
+    "target_definition": "Cumulative views at earliest observed trending_date snapshot (within 30 days after publish_time, UTC)",
+    "dataset_fingerprint": "09b4eb71295752705e472ebefeac9d2afab4177b7a818af795dea62744a48eb2",
+    "reviewed": true,
+    "split_counts": {
+      "train": 3437,
+      "validation": 682,
+      "calibration": 576,
+      "test": 821
+    }
+  },
+  "split_date_ranges": {
+    "train": {
+      "rows": 3437,
+      "prediction_at_min": "2017-10-17T20:01:44+00:00",
+      "prediction_at_max": "2018-02-01T19:54:34+00:00",
+      "target_observed_at_min": "2017-11-14T23:59:59+00:00",
+      "target_observed_at_max": "2018-02-07T23:59:59+00:00"
+    },
+    "validation": {
+      "rows": 682,
+      "prediction_at_min": "2018-02-08T00:00:00+00:00",
+      "prediction_at_max": "2018-02-28T22:27:59+00:00",
+      "target_observed_at_min": "2018-02-08T23:59:59+00:00",
+      "target_observed_at_max": "2018-03-15T23:59:59+00:00"
+    },
+    "calibration": {
+      "rows": 576,
+      "prediction_at_min": "2018-03-16T00:30:01+00:00",
+      "prediction_at_max": "2018-04-17T00:18:11+00:00",
+      "target_observed_at_min": "2018-03-17T23:59:59+00:00",
+      "target_observed_at_max": "2018-04-22T23:59:59+00:00"
+    },
+    "test": {
+      "rows": 821,
+      "prediction_at_min": "2018-04-23T00:57:40+00:00",
+      "prediction_at_max": "2018-06-14T01:31:53+00:00",
+      "target_observed_at_min": "2018-04-24T23:59:59+00:00",
+      "target_observed_at_max": "2018-06-14T23:59:59+00:00"
+    }
+  },
+  "confidence_rule": {
+    "high": "history_count >= 5",
+    "medium": "1 <= history_count < 5",
+    "low": "history_count == 0 (cold start / unknown creator)",
+    "note": "Categorical sample-sufficiency tier, distinct from 80% conformal interval coverage."
+  }
+}

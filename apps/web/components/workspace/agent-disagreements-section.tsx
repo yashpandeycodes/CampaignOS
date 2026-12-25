@@ -44,7 +44,7 @@ export function AgentDisagreementsSection({
     <Panel
       id="agent-disagreements"
       padding="md"
-      className="scroll-mt-20 sm:p-6"
+      className="scroll-mt-28 sm:p-6 lg:scroll-mt-20"
       aria-labelledby="agent-disagreements-heading"
     >
       <PanelHeader>
@@ -120,7 +120,7 @@ export function AgentDisagreementsSection({
                 </div>
 
                 {/* Explicit 4-step decision chain */}
-                <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3">
+                <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-3">
                   {/* Step 1: Preserved specialist positions */}
                   <div className="rounded-[var(--radius-sm)] border border-border bg-subtle p-3">
                     <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-text">

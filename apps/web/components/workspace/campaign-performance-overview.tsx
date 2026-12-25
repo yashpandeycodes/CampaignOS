@@ -17,6 +17,7 @@ import {
   formatViewsCount,
 } from "@/lib/formatters";
 import type { CampaignPredictionViewModel } from "@/lib/prediction-adapter";
+import { isFallbackIdentifier } from "@/lib/provenance";
 
 export interface CampaignPerformanceOverviewProps {
   predictionModel: CampaignPredictionViewModel;
@@ -27,6 +28,11 @@ export function CampaignPerformanceOverview({
 }: CampaignPerformanceOverviewProps) {
   const {
     has_allocation,
+    has_allocated_posts,
+    goal_objective: goalObjective,
+    objective_used: objectiveUsed,
+    all_engagement_predictions_missing: allEngagementMissing,
+    all_cold_start_on_simulated: allColdStartOnSimulated,
     scenario_views_estimate: scenario,
     scenario_interval_state: intervalState,
     expected_cpv_inr: expectedCpvInr,
@@ -39,7 +45,7 @@ export function CampaignPerformanceOverview({
     as_of_date: asOfDate,
   } = predictionModel;
 
-  if (!has_allocation || !scenario) {
+  if (!has_allocation || !scenario || !has_allocated_posts) {
     return (
       <Panel padding="md" className="sm:p-6" aria-labelledby="campaign-performance-heading">
         <PanelHeader>
@@ -53,8 +59,12 @@ export function CampaignPerformanceOverview({
         <PanelContent>
           <EmptyState
             icon={<TrendingUp className="h-5 w-5" aria-hidden="true" />}
-            title="Prediction overview unavailable"
-            description="No campaign-level scenario prediction was returned for this plan."
+            title={has_allocation ? "No creator posts allocated" : "Prediction overview unavailable"}
+            description={
+              has_allocation
+                ? "Predicted views and campaign CPV are omitted because 0 creator posts (₹0 spend) were allocated under the current budget and constraints."
+                : "No campaign-level scenario prediction was returned for this plan."
+            }
           />
         </PanelContent>
       </Panel>
@@ -70,7 +80,11 @@ export function CampaignPerformanceOverview({
           </PanelTitle>
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant={mlIsMock ? "review" : "neutral"} size="sm">
-              {mlIsMock ? `Mock ML · ${modelName} ${modelVersion}` : `${modelName} ${modelVersion}`}
+              {mlIsMock
+                ? isFallbackIdentifier(modelName)
+                  ? `Mock fallback · ${modelName} ${modelVersion}`
+                  : `Mock ML · ${modelName} ${modelVersion}`
+                : `${modelName} ${modelVersion}`}
             </Badge>
             {hasSimulatedData ? (
               <Badge variant="review" size="sm">
@@ -89,6 +103,28 @@ export function CampaignPerformanceOverview({
       </PanelHeader>
 
       <PanelContent className="space-y-4">
+        {allColdStartOnSimulated ? (
+          <Alert
+            variant="review"
+            icon={<Info className="mt-0.5 h-4 w-4 shrink-0 text-review-accent" aria-hidden="true" />}
+            title="Cold-start inference on simulated creator IDs"
+            description="The trained model ran live, but 0 historical creator IDs matched these simulated catalog profiles (sample size: 0 posts). Each allocated post receives a low-confidence cold-start forecast rather than creator-specific history."
+          />
+        ) : null}
+
+        {allEngagementMissing &&
+        (goalObjective === "engagement" ||
+          goalObjective === "balanced" ||
+          objectiveUsed === "maximize_engagement" ||
+          objectiveUsed === "balanced") ? (
+          <Alert
+            variant="info"
+            icon={<Info className="mt-0.5 h-4 w-4 shrink-0 text-info-text" aria-hidden="true" />}
+            title="Post-level engagement predictions unavailable"
+            description="Predicted engagement rates are null because the active ML model forecasts views only. Engagement-oriented objectives are constrained by missing per-post engagement estimates."
+          />
+        ) : null}
+
         {intervalState === "invalid" ? (
           <Alert
             variant="review"
@@ -98,10 +134,10 @@ export function CampaignPerformanceOverview({
           />
         ) : null}
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
             <p className="text-xs text-muted-text">Low scenario</p>
-            <p className="mt-1 tabular-nums text-lg font-semibold text-foreground">
+            <p className="mt-1 tabular-nums text-base font-semibold text-foreground sm:text-lg">
               {formatViewsCount(scenario.low)}{" "}
               <span className="text-xs font-normal text-muted-text">views</span>
             </p>
@@ -116,18 +152,18 @@ export function CampaignPerformanceOverview({
                 className="h-2 w-2 shrink-0 rounded-full bg-accent"
               />
             </div>
-            <p className="mt-1 tabular-nums text-lg font-semibold text-foreground">
+            <p className="mt-1 tabular-nums text-base font-semibold text-foreground sm:text-lg">
               {formatViewsCount(scenario.p50)}{" "}
               <span className="text-xs font-normal text-secondary-text">views</span>
             </p>
             <p className="mt-0.5 text-xs text-secondary-text">
-              Sum of creator p50 forecasts; not a campaign-level median
+              Mid-case expected views (sum of creator p50s); not a campaign-level median
             </p>
           </div>
 
           <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
             <p className="text-xs text-muted-text">High scenario</p>
-            <p className="mt-1 tabular-nums text-lg font-semibold text-foreground">
+            <p className="mt-1 tabular-nums text-base font-semibold text-foreground sm:text-lg">
               {formatViewsCount(scenario.high)}{" "}
               <span className="text-xs font-normal text-muted-text">views</span>
             </p>
@@ -136,7 +172,7 @@ export function CampaignPerformanceOverview({
 
           <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
             <p className="text-xs text-muted-text">Campaign predicted CPV</p>
-            <p className="mt-1 tabular-nums text-lg font-semibold text-foreground">
+            <p className="mt-1 tabular-nums text-base font-semibold text-foreground sm:text-lg">
               {formatNullableCpvInr(expectedCpvInr)}
               {expectedCpvInr !== null ? (
                 <span className="ml-1 text-xs font-normal text-muted-text">/ view</span>

@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { AlertTriangle, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
 
 export interface ErrorStateProps extends HTMLAttributes<HTMLDivElement> {
   title: string;
@@ -10,6 +10,7 @@ export interface ErrorStateProps extends HTMLAttributes<HTMLDivElement> {
   onRetry?: () => void;
   details?: string;
   action?: ReactNode;
+  headingAs?: "h2" | "h3" | "h4";
 }
 
 export function ErrorState({
@@ -20,8 +21,10 @@ export function ErrorState({
   onRetry,
   details,
   action,
+  headingAs = "h3",
   ...props
 }: ErrorStateProps) {
+  const Heading = headingAs;
   return (
     <div
       role="alert"
@@ -37,12 +40,17 @@ export function ErrorState({
           aria-hidden="true"
         />
         <div className="min-w-0 flex-1">
-          <h3 className="font-heading text-sm font-semibold text-destructive-text">{title}</h3>
+          <Heading className="font-heading text-sm font-semibold text-destructive-text">{title}</Heading>
           <p className="mt-1 text-sm leading-relaxed text-secondary-text">{message}</p>
 
           {details ? (
             <details className="mt-3 rounded-[var(--radius-md)] border border-destructive-border bg-surface px-3 py-2 text-xs text-muted-text">
-              <summary className="cursor-pointer font-medium text-secondary-text">
+              <summary
+                className={cn(
+                  "inline-flex min-h-7 cursor-pointer items-center rounded-[var(--radius-sm)] px-1.5 py-1 font-medium text-secondary-text hover:text-foreground",
+                  FOCUS_RING_CLASS,
+                )}
+              >
                 Diagnostic context
               </summary>
               <pre className="mt-2 overflow-x-auto font-mono text-xs whitespace-pre-wrap">

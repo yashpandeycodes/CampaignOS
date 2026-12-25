@@ -4,6 +4,7 @@ import {
   formatConfidenceLevel,
   formatInr,
   formatIsoDate,
+  formatIsoDateTime,
   formatLiftPct,
   formatNullableCount,
   formatNullableCpvInr,
@@ -13,8 +14,12 @@ import {
   formatQuantileRange,
   formatRate,
   formatShortAlias,
+  formatSignedInrDelta,
+  formatSignedPercentDelta,
+  formatSignedViewsDelta,
   formatViewsCount,
   formatViewsRange,
+  formatWapeRate,
 } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
@@ -111,5 +116,33 @@ describe("formatters", () => {
 
     expect(formatShortAlias("Creator A (Skincare Tutorials)")).toBe("Creator A");
     expect(formatShortAlias("Creator B")).toBe("Creator B");
+  });
+
+  it("formats ISO timestamps and signed delta helpers safely", () => {
+    expect(formatIsoDateTime("2026-12-25T11:28:01Z")).toBe("25 Dec 2026, 11:28 UTC");
+    expect(formatIsoDateTime("")).toBe("Unavailable");
+    expect(formatIsoDateTime("not-a-timestamp")).toBe("Unavailable");
+
+    expect(formatSignedInrDelta(-400_000)).toBe("-₹4,00,000");
+    expect(formatSignedInrDelta(150_000)).toBe("+₹1,50,000");
+    expect(formatSignedInrDelta(0)).toBe("₹0");
+    expect(formatSignedInrDelta(Number.NaN)).toBe("—");
+
+    expect(formatSignedViewsDelta(-25_000)).toBe("-25,000 views");
+    expect(formatSignedViewsDelta(12_500)).toBe("+12,500 views");
+    expect(formatSignedViewsDelta(0)).toBe("0 views");
+    expect(formatSignedViewsDelta(Number.NaN)).toBe("Unavailable");
+
+    expect(formatSignedPercentDelta(-40)).toBe("-40.0%");
+    expect(formatSignedPercentDelta(12.34)).toBe("+12.3%");
+    expect(formatSignedPercentDelta(0)).toBe("0.0%");
+    expect(formatSignedPercentDelta(null)).toBe("Unavailable");
+    expect(formatSignedPercentDelta(Number.NaN)).toBe("Unavailable");
+
+    expect(formatWapeRate(0.728379)).toBe("72.84%");
+    expect(formatWapeRate(1.25)).toBe("125.00%");
+    expect(formatWapeRate(0)).toBe("0.00%");
+    expect(formatWapeRate(null)).toBe("Unavailable");
+    expect(formatWapeRate(-0.05)).toBe("Unavailable");
   });
 });

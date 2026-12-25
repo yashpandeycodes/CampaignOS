@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border font-medium whitespace-nowrap",
+  "inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-sm)] border font-medium whitespace-normal break-words text-left leading-snug",
   {
     variants: {
       variant: {
@@ -64,7 +64,7 @@ export function Badge({
         />
       ) : null}
       {icon}
-      <span>{children}</span>
+      <span className="min-w-0">{children}</span>
     </span>
   );
 }

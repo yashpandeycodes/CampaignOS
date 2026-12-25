@@ -55,7 +55,12 @@ export class ApiClient {
   constructor(config: ApiClientConfig = {}) {
     this.explicitBaseUrl = config.baseUrl;
     this.fetchImpl = config.fetchImpl ?? globalThis.fetch.bind(globalThis);
-    this.defaultTimeoutMs = config.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.defaultTimeoutMs =
+      typeof config.defaultTimeoutMs === "number" &&
+      Number.isFinite(config.defaultTimeoutMs) &&
+      config.defaultTimeoutMs > 0
+        ? config.defaultTimeoutMs
+        : DEFAULT_TIMEOUT_MS;
   }
 
   private resolveBaseUrl(): string | null {
@@ -83,7 +88,12 @@ export class ApiClient {
     }
 
     const method = options.method ?? "GET";
-    const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs;
+    const timeoutMs =
+      typeof options.timeoutMs === "number" &&
+      Number.isFinite(options.timeoutMs) &&
+      options.timeoutMs > 0
+        ? options.timeoutMs
+        : this.defaultTimeoutMs;
     const controller = new AbortController();
     let timedOut = false;
 
