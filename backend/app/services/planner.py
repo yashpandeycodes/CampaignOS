@@ -422,6 +422,61 @@ class PlannerService:
             excluded |= set(overrides.excluded_creator_ids)
             pinned |= set(overrides.pinned_creator_ids)
 
+        asked_id = (
+            overrides.ask_about_creator_id
+            if overrides and overrides.ask_about_creator_id
+            else parsed.ask_about_creator_id
+        )
+
+        # Validate every referenced creator ID against the catalog BEFORE creating a revision.
+        referenced_ids = sorted(excluded | pinned | ({asked_id} if asked_id else set()))
+        unknown_ids = [cid for cid in referenced_ids if self._store.get_creator(cid) is None]
+        if unknown_ids:
+            valid_options = [c.creator_id for c in self._store.list_creators()]
+            clarify = CampaignPlanResponse(
+                schema_version="1.0.0",
+                plan_id=_new_id("plan"),
+                campaign_id=ctx.plan.campaign_id,
+                parent_plan_id=ctx.plan.plan_id,
+                status="needs_clarification",
+                created_at=_utc_now(),
+                approved_at=None,
+                as_of_date=ctx.plan.as_of_date,
+                interpreted_goal=ctx.plan.interpreted_goal,
+                clarifying_questions=[
+                    ClarifyingQuestion(
+                        question_id="q_unknown_creator",
+                        field_target="constraint",
+                        question=(
+                            f"Unknown creator ID(s): {', '.join(unknown_ids)}. "
+                            "Which creator from the catalog did you mean?"
+                        ),
+                        why_it_matters=(
+                            "Refinement cannot proceed with unrecognized creator IDs; "
+                            "the previous draft revision was kept unchanged."
+                        ),
+                        options=valid_options,
+                    )
+                ],
+                allocation=None,
+                agent_recommendations=[],
+                disagreements=[],
+                plan_explanation=None,
+                metadata=ctx.plan.metadata,
+            )
+            clarify = CampaignPlanResponse.model_validate(clarify.model_dump())
+            self._store.save_plan_context(
+                PlanContext(
+                    plan=clarify,
+                    goal_text=ctx.goal_text,
+                    budget_inr=ctx.budget_inr,
+                    objective=ctx.objective,
+                    constraints=ctx.constraints,
+                    topics_avoid=ctx.topics_avoid,
+                )
+            )
+            return clarify
+
         max_posts = (
             overrides.max_posts_per_creator
             if overrides and overrides.max_posts_per_creator is not None
@@ -435,11 +490,6 @@ class PlannerService:
             overrides.max_creators
             if overrides and overrides.max_creators is not None
             else ctx.constraints.max_creators
-        )
-        asked_id = (
-            overrides.ask_about_creator_id
-            if overrides and overrides.ask_about_creator_id
-            else parsed.ask_about_creator_id
         )
 
         new_constraints = ctx.constraints.model_copy(
