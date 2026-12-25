@@ -1,5 +1,6 @@
 import type { ApiClient } from "@/lib/api-client";
 import { executeContractRequest } from "@/lib/services/service-utils";
+import { API_TIMEOUT_MS } from "@/lib/services/timeout-policy";
 import {
   validateCreatorListResponse,
   validateCreatorProfile,
@@ -32,7 +33,10 @@ export async function listCreators(
     method: "GET",
     validateResponse: validateCreatorListResponse,
     client,
-    requestOptions: options,
+    requestOptions: {
+      timeoutMs: API_TIMEOUT_MS.readOnly,
+      ...options,
+    },
   });
 }
 
@@ -58,6 +62,9 @@ export async function getCreator(
     method: "GET",
     validateResponse: validateCreatorProfile,
     client,
-    requestOptions: options,
+    requestOptions: {
+      timeoutMs: API_TIMEOUT_MS.readOnly,
+      ...options,
+    },
   });
 }

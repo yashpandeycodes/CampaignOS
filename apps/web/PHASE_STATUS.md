@@ -1,6 +1,6 @@
 # CampaignOS Frontend — Phase Status (`apps/web/`)
 
-## Current Status: Phase 10B Post-Merge Integration Corrections Complete (Real ML + Mock LLM Verified Live; Gemini Key Pending Local Env Setup)
+## Current Status: Phase 10C Frontend Timeout & Error Safeguards Complete (Live Gemini Verification Pending User Manual Run)
 
 ### Phase 0A — Read-Only Repository Inspection
 - **Status:** Done (approved).
@@ -96,5 +96,16 @@
 - **Pending Verification (User Action Needed for API Key):**
   - **Live Gemini (`Mock ML + Live Gemini` and `Real ML + Live Gemini`):** Requires user setting local `CAMPAIGNOS_LLM_API_KEY` in `.env` and restarting the backend.
 
+### Phase 10C — Live Gemini Integration & Frontend Timeout Corrections (`apps/web/` Only)
+- **Status:** Frontend implementation & automated verification complete (`7f94c01` merged `5bc391d`). Live Gemini lifecycle execution remains pending user restart with local `CAMPAIGNOS_LLM_API_KEY`.
+- **Delivered:**
+  - `lib/services/timeout-policy.ts` + `lib/services/{health,creator,plan}-service.ts`: centralized finite operation timeouts (`health: 5_000ms`, `readOnly: 15_000ms`, `approvePlan: 15_000ms`, `createPlan: 95_000ms`, `clarifyPlan: 135_000ms`, `refinePlan: 135_000ms`) aligned to `gemini_client.py` (`20s × 2 + 0.5s = 40.5s` per call) and `planner.py` (`create_plan` 2 LLM calls; `clarify_plan`/`refine_plan` up to 3 LLM calls) with zero frontend auto-retries.
+  - `lib/api-client.ts`: added non-positive / non-finite `timeoutMs` fallback guards preserving `15_000ms` default.
+  - `lib/hooks/use-campaign-intake.ts`: enhanced `formatApiErrorForUser` to safely surface allowlisted `UPSTREAM_UNAVAILABLE` (`invalid_fields`, `error_type`, `provider`, `model`) and `VALIDATION_ERROR` (`field`) diagnostics while stripping URLs/stack traces/keys and distinguishing client timeouts from server errors; added `cancelPlanRequest` and `cancelRefinementRequest` preserving inputs, staged constraints, and prior drafts with server-continuation honesty; fixed `ABORTED` handling across plan, clarification, refinement, and saved-plan verification.
+  - `components/campaign/{brief-composer,clarification-panel,campaign-intake}.tsx` & `components/workspace/{campaign-workspace,refinement-composer}.tsx`: added `aria-busy`, honest slow-request latency notices without fake progress percentages, accessible `"Cancel request"` controls with focus restoration, and `requestId` rendering on inline refinement-clarification errors.
+  - `tests/integration/timeouts-and-gemini-errors.test.tsx`: added deterministic fake-timer & UI recovery tests covering timeout policy, slow 45s–95s completions, timeout recovery, cancellation + stale-response rejection, duplicate-submit prevention, and sanitized error diagnostics.
+- **Pending Verification:**
+  - Manual live Gemini lifecycle walkthrough (`Real ML + Live Gemini`, with `CAMPAIGNOS_LLM_ALLOW_MOCK_FALLBACK=false`) once the user starts both servers.
+
 ### Next Phase (Pending Approval)
-- **Phase 11:** Responsive Layout Polish & Final Hackathon UI Refinement (plus optional live Gemini check once local API key is supplied).
+- **Phase 11:** Responsive Layout Polish & Final Hackathon UI Refinement (after manual live Gemini verification).

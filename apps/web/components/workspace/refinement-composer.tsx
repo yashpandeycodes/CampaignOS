@@ -41,6 +41,7 @@ export interface RefinementComposerProps {
   isSubmitting: boolean;
   integrationAvailable: boolean;
   onSubmit: () => void;
+  onCancel?: () => void;
   pendingClarification: CampaignPlanResponse | null;
   clarificationAnswers: Record<string, string>;
   clarificationValidationErrors: Record<string, string>;
@@ -129,6 +130,7 @@ export function RefinementComposer({
   isSubmitting,
   integrationAvailable,
   onSubmit,
+  onCancel,
   pendingClarification,
   clarificationAnswers,
   clarificationValidationErrors,
@@ -365,6 +367,31 @@ export function RefinementComposer({
               ) : null}
             </div>
 
+            {isSubmitting ? (
+              <Alert
+                variant="info"
+                title="Updating campaign plan…"
+                description="Running refinement parsing, ML forecasts, and OR-Tools optimization. With live AI active, this can take up to ~2 minutes; your current draft and inputs remain preserved."
+                action={
+                  onCancel ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        onCancel();
+                        window.requestAnimationFrame(() => {
+                          textareaRef.current?.focus();
+                        });
+                      }}
+                    >
+                      Cancel request
+                    </Button>
+                  ) : null
+                }
+              />
+            ) : null}
+
             {submitError ? (
               <Alert
                 variant="destructive"
@@ -390,7 +417,7 @@ export function RefinementComposer({
                 variant="primary"
                 size="md"
                 loading={isSubmitting}
-                disabled={isLocked || !integrationAvailable}
+                disabled={isLocked || !integrationAvailable || isSubmittingClarification}
                 leadingIcon={<Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
                 className="w-full shrink-0 sm:w-auto"
               >
@@ -506,12 +533,38 @@ export function RefinementComposer({
               );
             })}
 
+            {isSubmittingClarification ? (
+              <Alert
+                variant="info"
+                title="Submitting clarification…"
+                description="Applying your selection and regenerating the draft. Live AI calls can take up to ~2 minutes; your previous draft stays intact."
+                action={
+                  onCancel ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onCancel}
+                    >
+                      Cancel request
+                    </Button>
+                  ) : null
+                }
+              />
+            ) : null}
+
             {clarificationError ? (
               <Alert
                 variant="destructive"
                 title="Could not submit clarification"
                 description={clarificationError.message}
-              />
+              >
+                {clarificationError.requestId ? (
+                  <p className="mt-1 font-mono text-[11px] text-muted-text">
+                    Request ID: {clarificationError.requestId}
+                  </p>
+                ) : null}
+              </Alert>
             ) : null}
 
             <div className="flex flex-wrap items-center justify-end gap-2">
