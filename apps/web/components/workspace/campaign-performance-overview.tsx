@@ -134,10 +134,10 @@ export function CampaignPerformanceOverview({
           />
         ) : null}
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
             <p className="text-xs text-muted-text">Low scenario</p>
-            <p className="mt-1 tabular-nums text-lg font-semibold text-foreground">
+            <p className="mt-1 tabular-nums text-base font-semibold text-foreground sm:text-lg">
               {formatViewsCount(scenario.low)}{" "}
               <span className="text-xs font-normal text-muted-text">views</span>
             </p>
@@ -152,18 +152,18 @@ export function CampaignPerformanceOverview({
                 className="h-2 w-2 shrink-0 rounded-full bg-accent"
               />
             </div>
-            <p className="mt-1 tabular-nums text-lg font-semibold text-foreground">
+            <p className="mt-1 tabular-nums text-base font-semibold text-foreground sm:text-lg">
               {formatViewsCount(scenario.p50)}{" "}
               <span className="text-xs font-normal text-secondary-text">views</span>
             </p>
             <p className="mt-0.5 text-xs text-secondary-text">
-              Sum of creator p50 forecasts; not a campaign-level median
+              Mid-case expected views (sum of creator p50s); not a campaign-level median
             </p>
           </div>
 
           <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
             <p className="text-xs text-muted-text">High scenario</p>
-            <p className="mt-1 tabular-nums text-lg font-semibold text-foreground">
+            <p className="mt-1 tabular-nums text-base font-semibold text-foreground sm:text-lg">
               {formatViewsCount(scenario.high)}{" "}
               <span className="text-xs font-normal text-muted-text">views</span>
             </p>
@@ -172,7 +172,7 @@ export function CampaignPerformanceOverview({
 
           <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
             <p className="text-xs text-muted-text">Campaign predicted CPV</p>
-            <p className="mt-1 tabular-nums text-lg font-semibold text-foreground">
+            <p className="mt-1 tabular-nums text-base font-semibold text-foreground sm:text-lg">
               {formatNullableCpvInr(expectedCpvInr)}
               {expectedCpvInr !== null ? (
                 <span className="ml-1 text-xs font-normal text-muted-text">/ view</span>

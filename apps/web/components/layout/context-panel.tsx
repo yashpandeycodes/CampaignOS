@@ -30,9 +30,10 @@ export function ContextPanel({
 
   return (
     <aside
+      id="decision-context"
       aria-label={ariaLabel ?? title}
       className={cn(
-        "w-full shrink-0 rounded-[var(--radius-lg)] border border-border bg-surface shadow-[var(--shadow-card)] lg:sticky lg:top-20 lg:w-80 xl:w-96",
+        "w-full shrink-0 scroll-mt-28 rounded-[var(--radius-lg)] border border-border bg-surface shadow-[var(--shadow-card)] lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:w-72 lg:scroll-mt-20 lg:overflow-y-auto xl:w-80 2xl:w-88",
         className,
       )}
     >

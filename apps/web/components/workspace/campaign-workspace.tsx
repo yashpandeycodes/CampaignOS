@@ -384,40 +384,7 @@ export function CampaignWorkspace({
                 openEvidenceDrawer(creatorId, undefined, targetPlanId);
               }}
             />
-          ) : (
-            <RefinementComposer
-              latestPlan={refinement.latestPlan}
-              isViewingHistoricalRevision={refinement.isViewingHistoricalRevision}
-              onReturnToLatest={() =>
-                refinement.onSelectRevisionIndex(refinement.revisions.length - 1)
-              }
-              instruction={refinement.instruction}
-              onInstructionChange={refinement.onInstructionChange}
-              onPopulateSuggestion={refinement.onPopulateSuggestion}
-              stagedConstraints={refinement.stagedConstraints}
-              onTogglePin={refinement.onTogglePinCreator}
-              onToggleExclude={refinement.onToggleExcludeCreator}
-              onClearStaged={refinement.onClearStagedConstraints}
-              validationError={refinement.validationError}
-              submitError={refinement.submitError}
-              isSubmitting={refinement.isSubmitting}
-              integrationAvailable={refinement.integrationAvailable}
-              onSubmit={refinement.onSubmit}
-              onCancel={refinement.onCancel}
-              pendingClarification={refinement.pendingClarification}
-              clarificationAnswers={refinement.clarificationAnswers}
-              clarificationValidationErrors={refinement.clarificationValidationErrors}
-              isSubmittingClarification={refinement.isSubmittingClarification}
-              clarificationError={refinement.clarificationError}
-              onClarificationAnswerChange={refinement.onClarificationAnswerChange}
-              onSubmitClarification={refinement.onSubmitClarification}
-              onDismissClarification={refinement.onDismissClarification}
-              activities={refinement.activities}
-              creatorsById={creatorsById}
-              revisions={refinement.revisions}
-              onSelectRevisionIndex={refinement.onSelectRevisionIndex}
-            />
-          )}
+          ) : null}
         </>
       ) : null}
 
@@ -426,24 +393,13 @@ export function CampaignWorkspace({
           {/* Compact in-page section anchors */}
       <nav
         aria-label="Decision workspace sections"
-        className="flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-border bg-surface px-3.5 py-2 text-xs shadow-[var(--shadow-card)]"
+        className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius-md)] border border-border bg-surface px-3.5 py-2 text-xs shadow-[var(--shadow-card)] lg:sticky lg:top-16 lg:z-20"
       >
-        <span className="font-medium text-muted-text">Jump to:</span>
-        {refinement ? (
-          <a
-            href="#refine-section"
-            className={cn(
-              "rounded-[var(--radius-sm)] px-2 py-1 font-medium text-secondary-text hover:bg-hover hover:text-foreground",
-              FOCUS_RING_CLASS,
-            )}
-          >
-            Refine plan
-          </a>
-        ) : null}
+        <span className="mr-1 font-medium text-muted-text">Jump to:</span>
         <a
           href="#budget-section"
           className={cn(
-            "rounded-[var(--radius-sm)] px-2 py-1 font-medium text-secondary-text hover:bg-hover hover:text-foreground",
+            "inline-flex min-h-8 items-center rounded-[var(--radius-sm)] px-2.5 py-1 font-medium text-secondary-text hover:bg-hover hover:text-foreground",
             FOCUS_RING_CLASS,
           )}
         >
@@ -452,7 +408,7 @@ export function CampaignWorkspace({
         <a
           href="#predictions-section"
           className={cn(
-            "rounded-[var(--radius-sm)] px-2 py-1 font-medium text-secondary-text hover:bg-hover hover:text-foreground",
+            "inline-flex min-h-8 items-center rounded-[var(--radius-sm)] px-2.5 py-1 font-medium text-secondary-text hover:bg-hover hover:text-foreground",
             FOCUS_RING_CLASS,
           )}
         >
@@ -461,7 +417,7 @@ export function CampaignWorkspace({
         <a
           href="#agent-disagreements"
           className={cn(
-            "rounded-[var(--radius-sm)] px-2 py-1 font-medium text-secondary-text hover:bg-hover hover:text-foreground",
+            "inline-flex min-h-8 items-center rounded-[var(--radius-sm)] px-2.5 py-1 font-medium text-secondary-text hover:bg-hover hover:text-foreground",
             FOCUS_RING_CLASS,
           )}
         >
@@ -470,11 +426,31 @@ export function CampaignWorkspace({
         <a
           href="#specialist-assessment"
           className={cn(
-            "rounded-[var(--radius-sm)] px-2 py-1 font-medium text-secondary-text hover:bg-hover hover:text-foreground",
+            "inline-flex min-h-8 items-center rounded-[var(--radius-sm)] px-2.5 py-1 font-medium text-secondary-text hover:bg-hover hover:text-foreground",
             FOCUS_RING_CLASS,
           )}
         >
           Specialist assessment ({specialistModel.total_recommendations})
+        </a>
+        {refinement ? (
+          <a
+            href="#refine-section"
+            className={cn(
+              "inline-flex min-h-8 items-center rounded-[var(--radius-sm)] px-2.5 py-1 font-medium text-secondary-text hover:bg-hover hover:text-foreground",
+              FOCUS_RING_CLASS,
+            )}
+          >
+            Refine plan
+          </a>
+        ) : null}
+        <a
+          href="#decision-context"
+          className={cn(
+            "inline-flex min-h-8 items-center rounded-[var(--radius-sm)] px-2.5 py-1 font-medium text-accent-hover hover:bg-hover lg:hidden",
+            FOCUS_RING_CLASS,
+          )}
+        >
+          Context &amp; provenance
         </a>
       </nav>
 
@@ -545,7 +521,7 @@ export function CampaignWorkspace({
         </Alert>
       ) : null}
 
-      <div id="budget-section" className="scroll-mt-20 space-y-5">
+      <div id="budget-section" className="scroll-mt-28 space-y-5 lg:scroll-mt-20">
         <BudgetSummary
           allocation={allocation}
           selectedCreatorId={selectedCreatorId}
@@ -553,7 +529,7 @@ export function CampaignWorkspace({
         />
       </div>
 
-      <div id="predictions-section" className="scroll-mt-20 space-y-5">
+      <div id="predictions-section" className="scroll-mt-28 space-y-5 lg:scroll-mt-20">
         <CampaignPerformanceOverview predictionModel={predictionModel} />
 
         {allocation ? (
@@ -592,7 +568,7 @@ export function CampaignWorkspace({
         onInspectCreatorEvidence={(creatorId) => openEvidenceDrawer(creatorId)}
       />
 
-      <div id="specialist-assessment" className="scroll-mt-20 space-y-5">
+      <div id="specialist-assessment" className="scroll-mt-28 space-y-5 lg:scroll-mt-20">
         <SpecialistOverview
           agents={specialistModel.agents}
           totalRecommendations={specialistModel.total_recommendations}
@@ -619,6 +595,41 @@ export function CampaignWorkspace({
           onToggleExcludeCreator={refinement?.onToggleExcludeCreator}
         />
       </div>
+
+          {refinement ? (
+            <RefinementComposer
+              latestPlan={refinement.latestPlan}
+              isViewingHistoricalRevision={refinement.isViewingHistoricalRevision}
+              onReturnToLatest={() =>
+                refinement.onSelectRevisionIndex(refinement.revisions.length - 1)
+              }
+              instruction={refinement.instruction}
+              onInstructionChange={refinement.onInstructionChange}
+              onPopulateSuggestion={refinement.onPopulateSuggestion}
+              stagedConstraints={refinement.stagedConstraints}
+              onTogglePin={refinement.onTogglePinCreator}
+              onToggleExclude={refinement.onToggleExcludeCreator}
+              onClearStaged={refinement.onClearStagedConstraints}
+              validationError={refinement.validationError}
+              submitError={refinement.submitError}
+              isSubmitting={refinement.isSubmitting}
+              integrationAvailable={refinement.integrationAvailable}
+              onSubmit={refinement.onSubmit}
+              onCancel={refinement.onCancel}
+              pendingClarification={refinement.pendingClarification}
+              clarificationAnswers={refinement.clarificationAnswers}
+              clarificationValidationErrors={refinement.clarificationValidationErrors}
+              isSubmittingClarification={refinement.isSubmittingClarification}
+              clarificationError={refinement.clarificationError}
+              onClarificationAnswerChange={refinement.onClarificationAnswerChange}
+              onSubmitClarification={refinement.onSubmitClarification}
+              onDismissClarification={refinement.onDismissClarification}
+              activities={refinement.activities}
+              creatorsById={creatorsById}
+              revisions={refinement.revisions}
+              onSelectRevisionIndex={refinement.onSelectRevisionIndex}
+            />
+          ) : null}
 
           {canApprovePlan && approval ? (
             <Panel padding="md" className="border-accent-border bg-subtle/60">

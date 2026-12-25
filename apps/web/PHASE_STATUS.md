@@ -1,6 +1,6 @@
 # CampaignOS Frontend — Phase Status (`apps/web/`)
 
-## Current Status: Phase 10C Frontend Timeout & Error Safeguards Complete (Live Gemini Verification Pending User Manual Run)
+## Current Status: Phase 11 Responsive Design, UI/UX Polish & Accessibility Complete (Manual Real-Browser Viewport Check Pending User Run)
 
 ### Phase 0A — Read-Only Repository Inspection
 - **Status:** Done (approved).
@@ -107,5 +107,14 @@
 - **Pending Verification:**
   - Manual live Gemini lifecycle walkthrough (`Real ML + Live Gemini`, with `CAMPAIGNOS_LLM_ALLOW_MOCK_FALLBACK=false`) once the user starts both servers.
 
-### Next Phase (Pending Approval)
-- **Phase 11:** Responsive Layout Polish & Final Hackathon UI Refinement (after manual live Gemini verification).
+### Phase 11 — Responsive Design, Premium UI/UX Polish, Accessibility & Hackathon Demo Readiness (`apps/web/` Only)
+- **Status:** Frontend implementation, automated verification (`contracts:verify`, `evidence:verify`, `typecheck`, `lint`, `vitest`, `next build`), and independent final UX Reviewer audit complete (with all Must-fix & Should-fix items resolved). Real-browser multi-viewport testing (`320px`–`1920px`) remains pending user manual run (no headless Chromium/Playwright binary available in sandbox).
+- **Delivered:**
+  - **Responsive Breakpoints (`320px`–`1920px`):** Widened `AppShell`/`WorkspaceHeader` to `max-w-[1440px]`; made `WorkspaceHeader` static on `<md` with wrapping overflow-safe `max-w-full min-w-0` actions and scrollable view tabs; compacted mobile `BackendStatus` (`sm:hidden` `"Connected"` while retaining full `"Connected · ..."` + schema/engine provenance in the DOM for screen readers); updated KPI/prediction/allocation/specialist/comparison/evaluation grids (`1 col` @ `320px` → `2 col` @ `390px`/tablet → `3–4 col` @ `xl+`) and `<xl` stacked card layouts (`CreatorAllocationTable`, `CreatorSpecialistMatrix`, `PlanComparisonView`).
+  - **Creator Palette & Non-Color Differentiation:** Expanded `CREATOR_PALETTE_CLASSES` in `lib/creator-colors.ts` from 6 to 8 distinct hues resolving the `cr_001`/`cr_007` collision and added `getCreatorPatternStyle` pattern overlays applied across `BudgetAllocationBar`, `CreatorPredictionComparison`, `CreatorAllocationTable`, and `PlanComparisonView`.
+  - **Scientific Contrast & Chart Repairs:** Fixed `bg-control-border` → `bg-border-control` and strengthened whisker contrast on `CreatorPredictionComparison`; strengthened non-text contrast in `MetricComparisonGroup`, `CoverageCalibrationChart`, and `ModelEvaluationView` chronological split bars (adding an inline partition legend and concise `"Key evaluation takeaways"` summary).
+  - **Information Architecture & Decision Flow:** Reordered `CampaignWorkspace` so `RefinementComposer` sits cleanly below `BudgetSummary`, `CampaignPerformanceOverview`, `CreatorPredictionComparison`, `CreatorAllocationTable`, `AgentDisagreementsSection`, `SpecialistOverview`, and `CreatorSpecialistMatrix`, added `#decision-context` mobile anchor + `lg:sticky` jump nav, deduplicated redundant snake_case echoes in `DecisionContextPanel`, and clarified `"Central scenario (sum of p50)"` subcopy without altering contracts or scientific disclosures.
+  - **WCAG 2.2 AA & Overlay Hardening:** Added global `prefers-reduced-motion` safeguards in `app/globals.css`; upgraded inline chips/links/disclosures to `>= 24px` (`min-h-6`/`min-h-7`/`min-h-8`); added `<caption className="sr-only">` across all data tables; fixed `EmptyState`/`ErrorState` heading hierarchy (`headingAs`); converted `Drawer` from `<aside role="dialog">` to `<div role="dialog">`; added `inert`/sibling isolation, detached-trigger `#main-content` focus fallback, and Escape-over-Tooltip isolation in `use-overlay-behavior.ts` + `tooltip.tsx`.
+  - **Tests:** Added `tests/workspace/responsive-and-accessibility.test.tsx` (7 tests) verifying 8-hue zero-collision creator mapping, heading hierarchy, screen-reader header status, Tooltip Escape isolation, Drawer dialog + detached-trigger focus fallback, whisker `bg-border-control` rendering, and workspace section ordering.
+- **Pending Verification (User Action Needed):**
+  - Real-browser visual responsive check across `320px`, `375px`, `390px`, `430px`, `768px`, `1024px`, `1280px`, `1440px`, and `1920px` viewports alongside live backend/Gemini walkthrough.

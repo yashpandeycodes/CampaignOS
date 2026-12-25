@@ -29,6 +29,7 @@ export function BudgetSummary({
     return (
       <Panel padding="md" className="sm:p-6">
         <EmptyState
+          headingAs="h2"
           icon={<Wallet className="h-5 w-5" aria-hidden="true" />}
           title="Budget allocation unavailable"
           description="This plan does not contain an allocation breakdown yet."
@@ -66,17 +67,17 @@ export function BudgetSummary({
           />
         ) : null}
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
             <p className="text-xs text-muted-text">Total budget</p>
-            <p className="mt-1 tabular-nums text-lg font-semibold text-foreground">
+            <p className="mt-1 tabular-nums text-base font-semibold text-foreground sm:text-lg">
               {formatInr(allocation.budget_inr)}
             </p>
           </div>
 
           <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
             <p className="text-xs text-muted-text">Allocated spend</p>
-            <p className="mt-1 tabular-nums text-lg font-semibold text-foreground">
+            <p className="mt-1 tabular-nums text-base font-semibold text-foreground sm:text-lg">
               {formatInr(allocation.total_spend_inr)}
             </p>
             {allocatedPct !== null ? (
@@ -88,14 +89,14 @@ export function BudgetSummary({
 
           <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
             <p className="text-xs text-muted-text">Unallocated</p>
-            <p className="mt-1 tabular-nums text-lg font-semibold text-foreground">
+            <p className="mt-1 tabular-nums text-base font-semibold text-foreground sm:text-lg">
               {formatInr(allocation.unallocated_budget_inr)}
             </p>
           </div>
 
           <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
             <p className="text-xs text-muted-text">Selected creators</p>
-            <p className="mt-1 tabular-nums text-lg font-semibold text-foreground">
+            <p className="mt-1 tabular-nums text-base font-semibold text-foreground sm:text-lg">
               {allocation.allocations.length}
             </p>
           </div>

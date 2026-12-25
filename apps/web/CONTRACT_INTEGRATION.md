@@ -117,6 +117,9 @@
     - `backend/app/services/planner.py` eliminated duplicate `parse_goal` in `create_plan` (up to `2` sequential LLM calls + CatBoost + `<=5s` OR-Tools -> `~86s` max), whereas `clarify_plan` (`q_budget` path) and `refine_plan` (`parse_refinement` + `_generate_draft` without `pre_parsed_goal`) can still invoke up to `3` sequential LLM calls (`~126.5s` worst case).
     - Frontend [timeout-policy.ts](file:///D:/CampaignOS/apps/web/lib/services/timeout-policy.ts) assigns `createPlan: 95_000ms` and `clarifyPlan`/`refinePlan: 135_000ms` (with zero auto-retries), while `ApiClient` preserves `DEFAULT_TIMEOUT_MS = 15_000` and falls back cleanly on non-positive or non-finite `timeoutMs`.
     - `GroundedLLMClient` (`llm_client.py`) and `build_gemini_llm_client` emit safe structured `ErrorResponse` `details` (`invalid_fields`, `error_type`, `provider`, `model`, `field`), surfaced safely by `formatApiErrorForUser` in [use-campaign-intake.ts](file:///D:/CampaignOS/apps/web/lib/hooks/use-campaign-intake.ts) without assuming quota exhaustion or leaking URLs/keys/stack traces.
+16. **Phase 11 — Presentation-Layer UI/UX, Contrast & Accessibility Polish (Zero Contract/Timeout Changes):**
+    - All Phase 10C timeout policies (`health: 5_000ms`, `readOnly/approvePlan: 15_000ms`, `createPlan: 95_000ms`, `clarifyPlan/refinePlan: 135_000ms`), zero auto-retries, Zod/runtime validators, and mock/simulated/cold-start provenance disclosures remain unchanged.
+    - Presentation updates remained strictly additive (`getCreatorPatternStyle` non-color creator patterns alongside 8-hue `CREATOR_PALETTE_CLASSES`, `bg-border-control` chart tick fix, `headingAs` prop, `<caption className="sr-only">`, responsive layouts, and accessible workspace section ordering).
 
 ---
 

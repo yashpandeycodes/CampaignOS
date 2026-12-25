@@ -178,7 +178,7 @@ export function DesignSystemPreview() {
         {/* Color Tokens */}
         <Panel>
           <PanelHeader>
-            <PanelTitle>1. Semantic Color Tokens</PanelTitle>
+            <PanelTitle as="h2">1. Semantic Color Tokens</PanelTitle>
             <PanelDescription>
               Light-mode editorial palette calibrated for WCAG AA contrast across #F6F7F9 canvas
               and #FFFFFF surfaces.
@@ -212,7 +212,7 @@ export function DesignSystemPreview() {
         {/* Typography Scale */}
         <Panel>
           <PanelHeader>
-            <PanelTitle>2. Typography & Tabular Numerals</PanelTitle>
+            <PanelTitle as="h2">2. Typography & Tabular Numerals</PanelTitle>
             <PanelDescription>
               Local-first font stacks preferring Manrope, Inter, and Geist Mono when installed on
               the host OS, falling back to system UI and monospace fonts without network downloads.
@@ -264,7 +264,7 @@ export function DesignSystemPreview() {
         <div className="grid gap-5 lg:grid-cols-2">
           <Panel>
             <PanelHeader>
-              <PanelTitle>3. Buttons, IconButtons & Tooltips</PanelTitle>
+              <PanelTitle as="h2">3. Buttons, IconButtons & Tooltips</PanelTitle>
               <PanelDescription>
                 Consistent height scale, focus rings, disabled styling, and busy feedback.
               </PanelDescription>
@@ -311,7 +311,7 @@ export function DesignSystemPreview() {
 
           <Panel>
             <PanelHeader>
-              <PanelTitle>4. Form Controls & Semantic Badges</PanelTitle>
+              <PanelTitle as="h2">4. Form Controls & Semantic Badges</PanelTitle>
               <PanelDescription>
                 High-contrast control borders with explicit invalid and disabled states.
               </PanelDescription>
@@ -401,7 +401,7 @@ export function DesignSystemPreview() {
         {/* Tabs, Alerts & States */}
         <Panel>
           <PanelHeader>
-            <PanelTitle>5. Tabs, Alerts, Loading, Empty & Error States</PanelTitle>
+            <PanelTitle as="h2">5. Tabs, Alerts, Loading, Empty & Error States</PanelTitle>
             <PanelDescription>
               Keyboard-navigable tabs (ArrowLeft / ArrowRight / Home / End) and resilient system
               states.

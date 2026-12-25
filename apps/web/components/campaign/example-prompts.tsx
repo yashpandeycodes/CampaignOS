@@ -49,7 +49,9 @@ export function ExamplePrompts({
         <h2 id="example-prompts-heading" className="text-xs font-medium text-muted-text">
           Try an example campaign brief
         </h2>
-        <span className="text-xs text-muted-text">Populates composer for editing</span>
+        <span className="text-xs text-muted-text">
+          Populates composer for editing (omit budget to preview clarification)
+        </span>
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">

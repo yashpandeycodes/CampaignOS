@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   Database,
-  FileWarning,
   Info,
   Layers,
   ShieldAlert,
@@ -55,9 +54,16 @@ export interface ModelEvaluationViewProps {
 }
 
 const SPLIT_SEGMENT_CLASSES: Record<string, string> = {
-  train: "bg-hover border-r border-border-control",
-  validation: "bg-selected border-r border-accent-border",
-  calibration: "bg-review-tint border-r border-review-border",
+  train: "bg-border-control border-r border-surface",
+  validation: "bg-info-accent border-r border-surface",
+  calibration: "bg-review-accent border-r border-surface",
+  test: "bg-accent",
+};
+
+const SPLIT_DOT_CLASSES: Record<string, string> = {
+  train: "bg-border-control",
+  validation: "bg-info-accent",
+  calibration: "bg-review-accent",
   test: "bg-accent",
 };
 
@@ -175,6 +181,7 @@ export function ModelEvaluationView({
             Model evaluation &amp; scientific methodology
           </PanelTitle>
           <ErrorState
+            headingAs="h2"
             title="ML evaluation artifacts unavailable or invalid"
             message="The evaluation artifacts failed structural, cohort, temporal-order, or provenance validation checks and cannot be displayed safely."
             details={evaluation.issues
@@ -302,6 +309,29 @@ function EvaluationBody({
             </div>
           </div>
 
+          <div className="rounded-[var(--radius-md)] border border-accent-border bg-selected/50 p-4 text-xs">
+            <h2 className="font-heading text-xs font-semibold uppercase tracking-wide text-accent-hover">
+              Key evaluation takeaways
+            </h2>
+            <ul className="mt-2 list-disc space-y-1.5 pl-4 leading-relaxed text-secondary-text">
+              <li>
+                <strong className="font-medium text-foreground">Point accuracy &amp; calibration:</strong>{" "}
+                On held-out US trending posts (n = {formatBenchmarkViews(metrics.test_overall_calibrated.n_rows)}),{" "}
+                {metrics.model_name} achieves {formatNullableRate(overallCal.coverage, 2)} empirical P10–P90 coverage against a{" "}
+                {formatNullableRate(metrics.nominal_coverage, 0)} nominal target.
+              </li>
+              <li>
+                <strong className="font-medium text-foreground">Cold-start limitation:</strong>{" "}
+                Where creators have zero prior observed trending snapshots (n = {formatBenchmarkViews(metrics.test_cold_start.n_rows)}), coverage drops to{" "}
+                {formatNullableRate(coldMetrics.coverage, 2)} and CatBoost trails the simpler training-median fallback.
+              </li>
+              <li>
+                <strong className="font-medium text-foreground">Catalog representativeness:</strong>{" "}
+                Evaluated on public US YouTube Trending videos, with 0 / {creatorAlignment.backendCatalogCreators} simulated Indian catalog IDs matching historical channel IDs.
+              </li>
+            </ul>
+          </div>
+
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="rounded-[var(--radius-md)] border border-border bg-surface p-4">
               <h2 className="font-heading text-xs font-semibold uppercase tracking-wide text-muted-text">
@@ -411,6 +441,9 @@ function EvaluationBody({
                 {/* Exact tabular summary matching artifact figures */}
                 <div className="overflow-x-auto rounded-[var(--radius-md)] border border-border">
                   <table className="w-full border-collapse text-left text-xs">
+                    <caption className="sr-only">
+                      Held-out {seg.label} error metrics comparing CatBoost quantile P50 with historical baselines
+                    </caption>
                     <thead>
                       <tr className="border-b border-border bg-subtle text-muted-text">
                         <th scope="col" className="px-3.5 py-2.5 font-medium">
@@ -436,13 +469,13 @@ function EvaluationBody({
                             <td className="px-3.5 py-2.5 font-medium text-foreground">
                               {row.label}
                             </td>
-                            <td className="px-3.5 py-2.5 text-right tabular-nums text-foreground">
+                            <td className="whitespace-nowrap px-3.5 py-2.5 text-right tabular-nums text-foreground">
                               {row.formattedValue}
                             </td>
-                            <td className="px-3.5 py-2.5 text-right tabular-nums text-foreground">
+                            <td className="whitespace-nowrap px-3.5 py-2.5 text-right tabular-nums text-foreground">
                               {rmseRow?.formattedValue ?? "Unavailable"}
                             </td>
-                            <td className="px-3.5 py-2.5 text-right tabular-nums text-foreground">
+                            <td className="whitespace-nowrap px-3.5 py-2.5 text-right tabular-nums text-foreground">
                               {wapeRow?.formattedValue ?? "Unavailable"}
                             </td>
                           </tr>
@@ -472,8 +505,8 @@ function EvaluationBody({
             </div>
 
             <Alert
-              variant="review"
-              icon={<FileWarning className="mt-0.5 h-4 w-4 shrink-0 text-review-accent" aria-hidden="true" />}
+              variant="info"
+              icon={<Info className="mt-0.5 h-4 w-4 shrink-0 text-info-text" aria-hidden="true" />}
               title={llmBaseline.statusLabel}
               description={llmBaseline.reason}
             >
@@ -521,7 +554,7 @@ function EvaluationBody({
               <p className="font-medium text-foreground">
                 Held-out quantile pinball losses (overall n = {metrics.test_overall_calibrated.n_rows})
               </p>
-              <dl className="mt-2 grid grid-cols-3 gap-2">
+              <dl className="mt-2 grid grid-cols-1 gap-2 min-[375px]:grid-cols-3">
                 <div>
                   <dt className="text-muted-text">q10 loss (↓)</dt>
                   <dd className="mt-0.5 tabular-nums font-medium text-foreground">
@@ -608,17 +641,17 @@ function EvaluationBody({
             <div className="rounded-[var(--radius-md)] border border-border bg-surface p-3.5 text-xs">
               <p className="font-medium text-foreground">Categorical confidence rule (sample sufficiency)</p>
               <dl className="mt-2 space-y-1.5 text-secondary-text">
-                <div className="flex justify-between gap-2">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                   <dt className="font-medium text-foreground">High</dt>
-                  <dd className="font-mono">{metadata.confidence_rule.high}</dd>
+                  <dd className="break-words text-left font-mono sm:text-right">{metadata.confidence_rule.high}</dd>
                 </div>
-                <div className="flex justify-between gap-2">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                   <dt className="font-medium text-foreground">Medium</dt>
-                  <dd className="font-mono">{metadata.confidence_rule.medium}</dd>
+                  <dd className="break-words text-left font-mono sm:text-right">{metadata.confidence_rule.medium}</dd>
                 </div>
-                <div className="flex justify-between gap-2">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                   <dt className="font-medium text-foreground">Low</dt>
-                  <dd className="font-mono">{metadata.confidence_rule.low}</dd>
+                  <dd className="break-words text-left font-mono sm:text-right">{metadata.confidence_rule.low}</dd>
                 </div>
               </dl>
               <p className="mt-2 text-[11px] text-muted-text">{metadata.confidence_rule.note}</p>
@@ -670,10 +703,29 @@ function EvaluationBody({
                 />
               ))}
             </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-secondary-text">
+              {splits.map((split) => (
+                <span key={split.name} className="inline-flex items-center gap-1.5 tabular-nums">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "h-2.5 w-2.5 shrink-0 rounded-[2px]",
+                      SPLIT_DOT_CLASSES[split.name] ?? "bg-subtle",
+                    )}
+                  />
+                  <span>
+                    {split.label}: {split.sharePct.toFixed(1)}%
+                  </span>
+                </span>
+              ))}
+            </div>
           </div>
 
           <div className="overflow-x-auto rounded-[var(--radius-md)] border border-border">
             <table className="w-full border-collapse text-left text-xs">
+              <caption className="sr-only">
+                Chronological dataset split boundaries and unique post counts
+              </caption>
               <thead>
                 <tr className="border-b border-border bg-subtle text-muted-text">
                   <th scope="col" className="px-3.5 py-2.5 font-medium">
@@ -721,21 +773,21 @@ function EvaluationBody({
                 <CheckCircle2 className="h-4 w-4 text-accent" aria-hidden="true" />
                 <span>Verified leakage controls</span>
               </div>
-              <ul className="mt-2 space-y-1.5 leading-relaxed text-secondary-text">
+              <ul className="mt-2 list-disc space-y-1.5 pl-4 leading-relaxed text-secondary-text">
                 <li>
-                  • <strong className="text-foreground">Earliest-snapshot deduplication:</strong> Each{" "}
+                  <strong className="text-foreground">Earliest-snapshot deduplication:</strong> Each{" "}
                   <code className="font-mono">video_id</code> keeps only its earliest trending snapshot within{" "}
                   <code className="font-mono">(0, 30]</code> days after publication.
                 </li>
                 <li>
-                  • <strong className="text-foreground">As-of historical features:</strong> Creator rolling history only reads posts with{" "}
+                  <strong className="text-foreground">As-of historical features:</strong> Creator rolling history only reads posts with{" "}
                   <code className="font-mono">target_observed_at &lt;= prediction_at</code> (excluding the target post itself).
                 </li>
                 <li>
-                  • <strong className="text-foreground">Post-hoc follower exclusion:</strong> Current catalog follower counts are excluded from all model inputs.
+                  <strong className="text-foreground">Post-hoc follower exclusion:</strong> Current catalog follower counts are excluded from all model inputs.
                 </li>
                 <li>
-                  • <strong className="text-foreground">Backtest cutoff gating:</strong> Real inference &amp; historical evaluation reject timestamps prior to{" "}
+                  <strong className="text-foreground">Backtest cutoff gating:</strong> Real inference &amp; historical evaluation reject timestamps prior to{" "}
                   <code className="font-mono">{formatIsoDate(bundle.derivedModelDataCutoffUtc)}</code> or outcomes observed on/before the planning cutoff.
                 </li>
               </ul>
@@ -869,6 +921,9 @@ function EvaluationBody({
 
               <div className="overflow-x-auto rounded-[var(--radius-md)] border border-border">
                 <table className="w-full border-collapse text-left text-xs">
+                  <caption className="sr-only">
+                    Proxy budget allocation backtest comparing CatBoost P50 Top-K and Recent Mean Top-K
+                  </caption>
                   <thead>
                     <tr className="border-b border-border bg-subtle text-muted-text">
                       <th scope="col" className="px-3.5 py-2.5 font-medium">
@@ -1016,35 +1071,35 @@ function EvaluationBody({
           </PanelHeader>
           <PanelContent className="space-y-3 text-xs">
             <dl className="space-y-2 rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
-              <div className="flex flex-wrap justify-between gap-2">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                 <dt className="text-muted-text">Evaluation metrics source</dt>
-                <dd className="font-mono text-foreground">{bundle.sourceLabels.evaluationMetrics}</dd>
+                <dd className="break-all text-left font-mono text-foreground sm:text-right">{bundle.sourceLabels.evaluationMetrics}</dd>
               </div>
-              <div className="flex flex-wrap justify-between gap-2">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                 <dt className="text-muted-text">Model metadata source</dt>
-                <dd className="font-mono text-foreground">{bundle.sourceLabels.modelMetadata}</dd>
+                <dd className="break-all text-left font-mono text-foreground sm:text-right">{bundle.sourceLabels.modelMetadata}</dd>
               </div>
-              <div className="flex flex-wrap justify-between gap-2">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                 <dt className="text-muted-text">Split manifest source</dt>
-                <dd className="font-mono text-foreground">{bundle.sourceLabels.splitManifest}</dd>
+                <dd className="break-all text-left font-mono text-foreground sm:text-right">{bundle.sourceLabels.splitManifest}</dd>
               </div>
-              <div className="flex flex-wrap justify-between gap-2">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                 <dt className="text-muted-text">Backtest source</dt>
-                <dd className="font-mono text-foreground">
+                <dd className="break-all text-left font-mono text-foreground sm:text-right">
                   {backtest.status === "ready"
                     ? bundle.sourceLabels.backtestReport
                     : `${bundle.sourceLabels.backtestReport} (${backtest.status})`}
                 </dd>
               </div>
-              <div className="flex flex-wrap justify-between gap-2">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                 <dt className="text-muted-text">Artifact trained timestamp</dt>
-                <dd className="font-mono text-foreground">
+                <dd className="tabular-nums text-left font-mono text-foreground sm:text-right">
                   {formatIsoDateTime(metadata.trained_at)}
                 </dd>
               </div>
-              <div className="flex flex-wrap justify-between gap-2">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                 <dt className="text-muted-text">Training libraries</dt>
-                <dd className="font-mono text-foreground">
+                <dd className="break-words text-left font-mono text-foreground sm:text-right">
                   catboost {metadata.catboost_version} · numpy {metadata.numpy_version} · pandas{" "}
                   {metadata.pandas_version}
                 </dd>
@@ -1060,9 +1115,9 @@ function EvaluationBody({
             {bundle.warnings.length > 0 ? (
               <div className="rounded-[var(--radius-md)] border border-border bg-surface p-3 text-[11px] text-muted-text">
                 <p className="font-medium text-secondary-text">Metadata &amp; scope notes</p>
-                <ul className="mt-1 space-y-1">
+                <ul className="mt-1 list-disc space-y-1 pl-4">
                   {bundle.warnings.map((warning, idx) => (
-                    <li key={idx}>• {warning}</li>
+                    <li key={idx}>{warning}</li>
                   ))}
                 </ul>
               </div>

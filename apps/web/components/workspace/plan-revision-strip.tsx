@@ -61,7 +61,7 @@ export function PlanRevisionStrip({
                   aria-pressed={isActive}
                   onClick={() => onSelectRevision(index)}
                   className={cn(
-                    "inline-flex cursor-pointer items-center gap-2 rounded-[var(--radius-md)] border px-3 py-1.5 text-xs transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
+                    "inline-flex min-h-8 max-w-full cursor-pointer flex-wrap items-center gap-2 rounded-[var(--radius-md)] border px-3 py-1.5 text-left text-xs transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
                     FOCUS_RING_CLASS,
                     isActive
                       ? "border-accent-border bg-selected font-semibold text-foreground"
@@ -69,7 +69,9 @@ export function PlanRevisionStrip({
                   )}
                 >
                   <span>{label}</span>
-                  <span className="font-mono text-[11px] text-muted-text">{rev.plan_id}</span>
+                  <span className="break-all font-mono text-[11px] text-muted-text">
+                    {rev.plan_id}
+                  </span>
                   {rev.status === "approved" ? (
                     <Badge variant="positive" size="sm">
                       Approved
@@ -94,7 +96,7 @@ export function PlanRevisionStrip({
               onClick={onToggleCompareMode}
               leadingIcon={<GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              {compareMode ? "Return to current plan" : "Compare versions"}
+              {compareMode ? "Close comparison" : "Compare versions"}
             </Button>
           ) : null}
         </div>

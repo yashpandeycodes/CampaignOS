@@ -34,7 +34,7 @@ export function AppShell({
 
       <div
         className={cn(
-          "mx-auto flex w-full max-w-[1360px] flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:items-start",
+          "mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:items-start",
           contentClassName,
         )}
       >

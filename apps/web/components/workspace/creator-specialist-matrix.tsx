@@ -60,10 +60,12 @@ function SpecialistCell({
   agentName,
   recs,
   highlighted,
+  clampSummary = true,
 }: {
   agentName: string;
   recs: readonly AgentRecommendation[];
   highlighted: boolean;
+  clampSummary?: boolean;
 }) {
   const primary = recs[0] ?? null;
   if (!primary) {
@@ -103,7 +105,12 @@ function SpecialistCell({
           </Badge>
         ) : null}
       </div>
-      <p className="line-clamp-2 text-xs leading-relaxed text-secondary-text">
+      <p
+        className={cn(
+          "text-xs leading-relaxed text-secondary-text",
+          clampSummary && "line-clamp-2",
+        )}
+      >
         {primary.summary}
       </p>
     </div>
@@ -189,7 +196,7 @@ export function CreatorSpecialistMatrix({
     <Panel
       id="specialist-matrix"
       padding="md"
-      className="scroll-mt-20 sm:p-6"
+      className="scroll-mt-28 sm:p-6 lg:scroll-mt-20"
       aria-labelledby="creator-specialist-matrix-heading"
     >
       <PanelHeader>
@@ -211,9 +218,9 @@ export function CreatorSpecialistMatrix({
         {/* Lightweight filter toolbar */}
         <div
           aria-label="Filter specialist recommendations"
-          className="flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-border bg-subtle p-3"
+          className="grid grid-cols-1 gap-2 rounded-[var(--radius-md)] border border-border bg-subtle p-3 sm:flex sm:flex-wrap sm:items-center"
         >
-          <div className="min-w-[140px]">
+          <div className="w-full sm:w-auto sm:min-w-[140px]">
             <Select
               aria-label="Filter by allocation status"
               size="sm"
@@ -232,7 +239,7 @@ export function CreatorSpecialistMatrix({
             />
           </div>
 
-          <div className="min-w-[155px]">
+          <div className="w-full sm:w-auto sm:min-w-[155px]">
             <Select
               aria-label="Filter by specialist"
               size="sm"
@@ -252,7 +259,7 @@ export function CreatorSpecialistMatrix({
             />
           </div>
 
-          <div className="min-w-[175px]">
+          <div className="w-full sm:w-auto sm:min-w-[175px]">
             <Select
               aria-label="Filter by verdict"
               size="sm"
@@ -329,6 +336,10 @@ export function CreatorSpecialistMatrix({
             {/* Desktop comparison table (xl+ to avoid narrow horizontal scroll when ContextPanel is open at lg) */}
             <div className="hidden overflow-x-auto xl:block">
               <table className="w-full border-collapse text-left text-sm">
+                <caption className="sr-only">
+                  Creator specialist recommendations from Trend Scout, Influencer Intel, and
+                  Campaign Auditor
+                </caption>
                 <thead>
                   <tr className="border-b border-border text-xs font-medium text-muted-text">
                     <th scope="col" className="py-2.5 pr-3">
@@ -374,7 +385,7 @@ export function CreatorSpecialistMatrix({
                                 onSelectCreator(isSelected ? null : row.creator_id)
                               }
                               className={cn(
-                                "cursor-pointer rounded-[var(--radius-sm)] text-left text-sm font-semibold text-foreground hover:underline",
+                                "min-h-6 cursor-pointer rounded-[var(--radius-sm)] py-0.5 text-left text-sm font-semibold text-foreground hover:underline",
                                 FOCUS_RING_CLASS,
                               )}
                             >
@@ -407,7 +418,7 @@ export function CreatorSpecialistMatrix({
                                     aria-pressed={stagedConstraints?.pinnedIds.includes(row.creator_id) ?? false}
                                     onClick={() => onTogglePinCreator(row.creator_id)}
                                     className={cn(
-                                      "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                                      "inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-50",
                                       FOCUS_RING_CLASS,
                                       stagedConstraints?.pinnedIds.includes(row.creator_id)
                                         ? "border-accent-border bg-accent-tint text-accent-hover"
@@ -426,7 +437,7 @@ export function CreatorSpecialistMatrix({
                                     aria-pressed={stagedConstraints?.excludedIds.includes(row.creator_id) ?? false}
                                     onClick={() => onToggleExcludeCreator(row.creator_id)}
                                     className={cn(
-                                      "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                                      "inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-50",
                                       FOCUS_RING_CLASS,
                                       stagedConstraints?.excludedIds.includes(row.creator_id)
                                         ? "border-review-border bg-review-tint text-review-text"
@@ -504,7 +515,7 @@ export function CreatorSpecialistMatrix({
                           aria-pressed={isSelected}
                           onClick={() => onSelectCreator(isSelected ? null : row.creator_id)}
                           className={cn(
-                            "cursor-pointer rounded-[var(--radius-sm)] text-left text-sm font-semibold text-foreground hover:underline",
+                            "min-h-6 cursor-pointer rounded-[var(--radius-sm)] py-0.5 text-left text-sm font-semibold text-foreground hover:underline",
                             FOCUS_RING_CLASS,
                           )}
                         >
@@ -532,7 +543,12 @@ export function CreatorSpecialistMatrix({
                       </p>
                     ) : null}
 
-                    <div className="space-y-2 border-t border-border pt-2.5">
+                    <div
+                      className={cn(
+                        "grid grid-cols-1 gap-2.5 border-t border-border pt-2.5",
+                        visibleAgents.length > 1 && "md:grid-cols-3",
+                      )}
+                    >
                       {visibleAgents.map((agent) => (
                         <div key={agent} className="space-y-1">
                           <p className="text-[11px] font-semibold text-muted-text">
@@ -542,6 +558,7 @@ export function CreatorSpecialistMatrix({
                             agentName={SPECIALIST_AGENT_META[agent].name}
                             recs={row.recommendations_by_agent[agent]}
                             highlighted={filters.agent === agent}
+                            clampSummary={false}
                           />
                         </div>
                       ))}
@@ -555,7 +572,7 @@ export function CreatorSpecialistMatrix({
                           aria-pressed={stagedConstraints?.pinnedIds.includes(row.creator_id) ?? false}
                           onClick={() => onTogglePinCreator(row.creator_id)}
                           className={cn(
-                            "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-1 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                            "inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2.5 py-1 text-[11px] font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-50",
                             FOCUS_RING_CLASS,
                             stagedConstraints?.pinnedIds.includes(row.creator_id)
                               ? "border-accent-border bg-accent-tint text-accent-hover"
@@ -574,7 +591,7 @@ export function CreatorSpecialistMatrix({
                           aria-pressed={stagedConstraints?.excludedIds.includes(row.creator_id) ?? false}
                           onClick={() => onToggleExcludeCreator(row.creator_id)}
                           className={cn(
-                            "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-1 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                            "inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2.5 py-1 text-[11px] font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-50",
                             FOCUS_RING_CLASS,
                             stagedConstraints?.excludedIds.includes(row.creator_id)
                               ? "border-review-border bg-review-tint text-review-text"
@@ -590,7 +607,7 @@ export function CreatorSpecialistMatrix({
                         type="button"
                         variant="secondary"
                         size="sm"
-                        className="w-full"
+                        className="w-full sm:ml-auto sm:w-auto"
                         leadingIcon={
                           <FileSearch className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         }

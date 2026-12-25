@@ -13,6 +13,7 @@ import {
   PanelHeader,
   PanelTitle,
 } from "@/components/ui";
+import { getCreatorColorClass, getCreatorPatternStyle } from "@/lib/creator-colors";
 import { formatInr, formatPercent, formatShortAlias, formatViewsCount } from "@/lib/formatters";
 import type { StagedCreatorConstraints } from "@/lib/hooks/use-campaign-intake";
 import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
@@ -78,6 +79,9 @@ export function CreatorAllocationTable({
             {/* Desktop comparison table (xl+ to avoid narrow horizontal scroll when ContextPanel is open at lg) */}
             <div className="hidden overflow-x-auto xl:block">
               <table className="w-full border-collapse text-left text-sm">
+                <caption className="sr-only">
+                  Allocated creators, spend breakdown, view forecasts, and selection reasons
+                </caption>
                 <thead>
                   <tr className="border-b border-border text-xs font-medium text-muted-text">
                     <th scope="col" className="py-2.5 pr-4">
@@ -120,12 +124,20 @@ export function CreatorAllocationTable({
                         <td className={cn("py-3.5 pr-4", isSelected && "border-l-2 border-l-accent pl-3")}>
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                aria-hidden="true"
+                                style={getCreatorPatternStyle(item.creator_id)}
+                                className={cn(
+                                  "h-2.5 w-2.5 shrink-0 rounded-full",
+                                  getCreatorColorClass(item.creator_id),
+                                )}
+                              />
                               <button
                                 type="button"
                                 aria-pressed={isSelected}
                                 onClick={() => onSelectCreator(isSelected ? null : item.creator_id)}
                                 className={cn(
-                                  "cursor-pointer rounded-[var(--radius-sm)] text-left font-medium text-foreground hover:underline",
+                                  "min-h-6 cursor-pointer rounded-[var(--radius-sm)] py-0.5 text-left font-medium text-foreground hover:underline",
                                   FOCUS_RING_CLASS,
                                 )}
                               >
@@ -173,7 +185,7 @@ export function CreatorAllocationTable({
                                     aria-pressed={stagedConstraints?.pinnedIds.includes(item.creator_id) ?? false}
                                     onClick={() => onTogglePinCreator(item.creator_id)}
                                     className={cn(
-                                      "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-medium transition-colors duration-[var(--duration-fast)] disabled:pointer-events-none disabled:opacity-50",
+                                      "inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-50",
                                       FOCUS_RING_CLASS,
                                       stagedConstraints?.pinnedIds.includes(item.creator_id)
                                         ? "border-accent-border bg-accent-tint text-accent-hover"
@@ -192,7 +204,7 @@ export function CreatorAllocationTable({
                                     aria-pressed={stagedConstraints?.excludedIds.includes(item.creator_id) ?? false}
                                     onClick={() => onToggleExcludeCreator(item.creator_id)}
                                     className={cn(
-                                      "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-medium transition-colors duration-[var(--duration-fast)] disabled:pointer-events-none disabled:opacity-50",
+                                      "inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-50",
                                       FOCUS_RING_CLASS,
                                       stagedConstraints?.excludedIds.includes(item.creator_id)
                                         ? "border-review-border bg-review-tint text-review-text"
@@ -265,7 +277,7 @@ export function CreatorAllocationTable({
                                 onInspectCreator(item.creator_id);
                               }}
                               className={cn(
-                                "mt-1 inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[var(--radius-sm)] text-[11px] font-medium text-accent-hover hover:underline",
+                                "mt-1 inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[var(--radius-sm)] px-2 py-0.5 text-[11px] font-medium text-accent-hover hover:underline",
                                 FOCUS_RING_CLASS,
                               )}
                               aria-label={`Inspect forecast details for ${formatShortAlias(item.display_alias)} (${item.creator_id})`}
@@ -287,7 +299,7 @@ export function CreatorAllocationTable({
             </div>
 
             {/* Stacked comparison cards (mobile, tablet, and lg when ContextPanel shares row) */}
-            <div className="space-y-3 xl:hidden">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1 xl:hidden">
               {allocations.map((item) => {
                 const profile = creatorsById?.[item.creator_id];
                 const isSelected = selectedCreatorId === item.creator_id;
@@ -302,17 +314,27 @@ export function CreatorAllocationTable({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <button
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => onSelectCreator(isSelected ? null : item.creator_id)}
-                          className={cn(
-                            "cursor-pointer rounded-[var(--radius-sm)] text-left font-medium text-foreground hover:underline",
-                            FOCUS_RING_CLASS,
-                          )}
-                        >
-                          {item.display_alias}
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            aria-hidden="true"
+                            style={getCreatorPatternStyle(item.creator_id)}
+                            className={cn(
+                              "h-2.5 w-2.5 shrink-0 rounded-full",
+                              getCreatorColorClass(item.creator_id),
+                            )}
+                          />
+                          <button
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => onSelectCreator(isSelected ? null : item.creator_id)}
+                            className={cn(
+                              "min-h-6 cursor-pointer rounded-[var(--radius-sm)] py-0.5 text-left font-medium text-foreground hover:underline",
+                              FOCUS_RING_CLASS,
+                            )}
+                          >
+                            {item.display_alias}
+                          </button>
+                        </div>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <span className="font-mono text-xs text-muted-text">
                             {item.creator_id}
@@ -329,7 +351,7 @@ export function CreatorAllocationTable({
                           ) : null}
                         </div>
                       </div>
-                      <div className="flex flex-col items-end gap-1">
+                      <div className="flex shrink-0 flex-col items-end gap-1">
                         <Badge variant={isSelected ? "accent" : "neutral"} className="tabular-nums">
                           {formatPercent(item.share_of_budget_pct)}
                         </Badge>
@@ -354,7 +376,7 @@ export function CreatorAllocationTable({
                       </div>
                     ) : null}
 
-                    <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-3 text-xs">
+                    <dl className="mt-3 grid grid-cols-2 gap-2.5 border-t border-border pt-3 text-xs sm:grid-cols-3">
                       <div>
                         <dt className="text-muted-text">Posts</dt>
                         <dd className="mt-0.5 tabular-nums font-medium text-foreground">
@@ -365,12 +387,14 @@ export function CreatorAllocationTable({
                         <dt className="text-muted-text">Unit price</dt>
                         <dd className="mt-0.5 tabular-nums font-medium text-foreground">
                           {formatInr(item.unit_price_inr)}
+                          {item.price_is_simulated ? (
+                            <span className="mt-0.5 block font-normal text-[11px] text-review-text">
+                              Simulated
+                            </span>
+                          ) : null}
                         </dd>
-                        {item.price_is_simulated ? (
-                          <span className="text-[11px] text-review-text">Simulated</span>
-                        ) : null}
                       </div>
-                      <div>
+                      <div className="col-span-2 sm:col-span-1">
                         <dt className="text-muted-text">Total spend</dt>
                         <dd className="mt-0.5 tabular-nums font-semibold text-foreground">
                           {formatInr(item.total_cost_inr)}
@@ -422,7 +446,7 @@ export function CreatorAllocationTable({
                             aria-pressed={stagedConstraints?.pinnedIds.includes(item.creator_id) ?? false}
                             onClick={() => onTogglePinCreator(item.creator_id)}
                             className={cn(
-                              "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-1 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                              "inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2.5 py-1 text-[11px] font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-50",
                               FOCUS_RING_CLASS,
                               stagedConstraints?.pinnedIds.includes(item.creator_id)
                                 ? "border-accent-border bg-accent-tint text-accent-hover"
@@ -441,7 +465,7 @@ export function CreatorAllocationTable({
                             aria-pressed={stagedConstraints?.excludedIds.includes(item.creator_id) ?? false}
                             onClick={() => onToggleExcludeCreator(item.creator_id)}
                             className={cn(
-                              "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-1 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                              "inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2.5 py-1 text-[11px] font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-50",
                               FOCUS_RING_CLASS,
                               stagedConstraints?.excludedIds.includes(item.creator_id)
                                 ? "border-review-border bg-review-tint text-review-text"
@@ -471,7 +495,7 @@ export function CreatorAllocationTable({
             aria-controls="skipped-candidates-list"
             onClick={() => setSkippedOpen((prev) => !prev)}
             className={cn(
-              "flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-sm)] px-1 py-1 text-left text-xs font-medium text-secondary-text hover:text-foreground",
+              "flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-left text-xs font-medium text-secondary-text hover:text-foreground",
               FOCUS_RING_CLASS,
             )}
           >
@@ -504,7 +528,7 @@ export function CreatorAllocationTable({
                         aria-pressed={stagedConstraints?.pinnedIds.includes(candidate.creator_id) ?? false}
                         onClick={() => onTogglePinCreator(candidate.creator_id)}
                         className={cn(
-                          "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                          "inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-50",
                           FOCUS_RING_CLASS,
                           stagedConstraints?.pinnedIds.includes(candidate.creator_id)
                             ? "border-accent-border bg-accent-tint text-accent-hover"
