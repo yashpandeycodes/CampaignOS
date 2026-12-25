@@ -40,6 +40,17 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _infer_objective_from_instruction(text: str) -> str | None:
+    lower = text.lower()
+    if any(k in lower for k in ("objective: engagement", "switch to engagement", "focus on engagement", "maximize engagement")):
+        return "engagement"
+    if any(k in lower for k in ("objective: balanced", "switch to balanced", "focus on balanced", "balanced objective")):
+        return "balanced"
+    if any(k in lower for k in ("objective: views", "switch to views", "focus on views", "maximize views")):
+        return "views"
+    return None
+
+
 def _new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:12]}"
 
@@ -156,11 +167,21 @@ class PlannerService:
         intel_agent = InfluencerIntelAgent(as_of_date=as_of_date)
         auditor_agent = CampaignAuditorAgent(as_of_date=as_of_date)
 
-        recommendations = [
-            *trend_agent.evaluate(creators, first_pred_by_creator, interpreted.inferred_topics),
-            *intel_agent.evaluate(creators, first_pred_by_creator, interpreted.inferred_topics),
-            *auditor_agent.evaluate(creators, first_pred_by_creator, interpreted.inferred_topics),
-        ]
+        try:
+            recommendations = [
+                *trend_agent.evaluate(creators, first_pred_by_creator, interpreted.inferred_topics),
+                *intel_agent.evaluate(creators, first_pred_by_creator, interpreted.inferred_topics),
+                *auditor_agent.evaluate(creators, first_pred_by_creator, interpreted.inferred_topics),
+            ]
+        except DomainError:
+            raise
+        except Exception as exc:
+            raise DomainError(
+                code="INTERNAL_ERROR",
+                message="Specialist agent evaluation failed.",
+                status_code=500,
+                details=[{"error_type": type(exc).__name__}],
+            ) from exc
 
         # Identify auditor-flagged creators before allocation so optimizer holds them out
         # unless explicitly pinned by the manager.
@@ -217,6 +238,9 @@ class PlannerService:
             plan_explanation=explanation,
             metadata=self._build_metadata(contains_simulated),
         )
+        plan = CampaignPlanResponse.model_validate(
+            plan.model_dump()
+        )
         self._store.save_plan_context(
             PlanContext(
                 plan=plan,
@@ -263,6 +287,7 @@ class PlannerService:
                 plan_explanation=None,
                 metadata=self._build_metadata(contains_simulated),
             )
+            plan = CampaignPlanResponse.model_validate(plan.model_dump())
             self._store.save_plan_context(
                 PlanContext(
                     plan=plan,
@@ -341,6 +366,7 @@ class PlannerService:
                     "created_at": _utc_now(),
                 }
             )
+            updated = CampaignPlanResponse.model_validate(updated.model_dump())
             self._store.save_plan_context(
                 PlanContext(
                     plan=updated,
@@ -425,6 +451,10 @@ class PlannerService:
             }
         )
 
+        objective_override = (
+            _infer_objective_from_instruction(request.instruction_text) or ctx.objective
+        )
+
         return self._generate_draft(
             campaign_id=ctx.plan.campaign_id,
             parent_plan_id=ctx.plan.plan_id,
@@ -432,7 +462,7 @@ class PlannerService:
             budget_inr=new_budget,
             as_of_date=ctx.plan.as_of_date,
             constraints=new_constraints,
-            objective_override=ctx.objective,
+            objective_override=objective_override,
             topics_avoid=ctx.topics_avoid,
             asked_about_creator_id=asked_id,
         )
@@ -461,6 +491,7 @@ class PlannerService:
                 "approved_at": _utc_now(),
             }
         )
+        approved = CampaignPlanResponse.model_validate(approved.model_dump())
         self._store.save_plan_context(
             PlanContext(
                 plan=approved,

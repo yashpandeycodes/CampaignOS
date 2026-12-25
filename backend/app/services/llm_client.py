@@ -202,17 +202,10 @@ class MockLLMClient:
         del current_budget_inr
         lower = instruction_text.lower()
         new_budget = _extract_budget_inr(instruction_text)
-        creator_ids = re.findall(r"cr_\d+", lower)
-        excluded: list[str] = []
-        pinned: list[str] = []
-        asked: str | None = None
-
-        if any(word in lower for word in ("exclude", "remove", "drop", "skip")):
-            excluded = creator_ids
-        elif any(word in lower for word in ("pin", "include", "keep", "add")):
-            pinned = creator_ids
-        elif "why not" in lower and creator_ids:
-            asked = creator_ids[0]
+        excluded = re.findall(r"(?:exclude|remove|drop|skip)\s+(cr_\d+)", lower)
+        pinned = re.findall(r"(?:pin|include|keep|add)\s+(cr_\d+)", lower)
+        why_match = re.search(r"why\s+not\s+(cr_\d+)", lower)
+        asked: str | None = why_match.group(1) if why_match else None
 
         max_posts: int | None = None
         posts_match = re.search(r"max\s*(\d+)\s*post", lower)
