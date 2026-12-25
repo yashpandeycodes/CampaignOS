@@ -185,6 +185,7 @@ export interface CreatorAlignmentStatus {
   identityMatchRatePct: number;
   sourceDocument: string;
   explanation: string;
+  auditNote: string;
 }
 
 export interface LlmBaselineStatus {
@@ -206,5 +207,7 @@ export interface RuntimeEvaluationContext {
   activePlanMlIsMock: boolean | null;
   activePlanMlModelName: string | null;
   activePlanMlModelVersion: string | null;
+  activePlanIsMlFallback: boolean;
+  activePlanIsLlmFallback: boolean;
   modelVersionMismatchWithRuntime: boolean;
 }

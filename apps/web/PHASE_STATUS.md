@@ -1,6 +1,6 @@
 # CampaignOS Frontend — Phase Status (`apps/web/`)
 
-## Current Status: Phase 9 Complete (Full End-to-End Integration Testing Pending Phase 10)
+## Current Status: Phase 10 Partially Complete (Mock Lifecycle & Dynamic Provenance Verified; Real ML / Gemini Pending Local Env Setup)
 
 ### Phase 0A — Read-Only Repository Inspection
 - **Status:** Done (approved).
@@ -71,5 +71,18 @@
   - Live backend remains on `ml_mode: "mock"`, `llm_mode: "mock"`, `optimizer_mode: "ortools"`, `creator_data_source: "simulated"`; offline evaluation covers US Trending YouTube (`USvideos.csv`), with `0 / 7` simulated catalog ID overlap.
   - Built-in browser verification to localhost remains blocked by sandbox origin isolation.
 
+### Phase 10 — Full ML, LLM & Backend Integration (`apps/web/` Only)
+- **Status:** Partially complete. Mock ML + Mock LLM + Simulated Creators + OR-Tools runtime verified live end-to-end against `http://localhost:8000`; dynamic provenance, mixed-mode, fallback, WAPE > 100%, and error-recovery behaviors verified via `106` automated tests and UX Reviewer audit; live `Real ML` and `Gemini` runtime tests await Python `catboost`/`pyarrow` dependencies in `.venv` and server-side `CAMPAIGNOS_LLM_API_KEY`.
+- **Delivered:**
+  - `lib/provenance.ts`: centralized per-layer provenance derivation (`describePlanProvenance`, `isFallbackIdentifier`) separating `trained` ML vs `mock` vs `mock_fallback`, `live` LLM vs `mock` vs `mock_fallback`, and `simulated` vs `real_dataset` creators strictly from `CampaignPlanResponse.metadata`.
+  - `lib/formatters.ts` & `components/evaluation/model-evaluation-view.tsx`: added `formatWapeRate` supporting valid non-negative WAPE ratios `> 100%` without capping while preserving `[0, 1]` bounds on empirical coverage; updated `ModelEvaluationView` runtime alerts to handle mixed `live ML + simulated creators` (`0/7` cold-start inference), `live ML + mock LLM`, `activePlanIsMlFallback`, saved historical mock plans under live runtime, and `CREATOR_ALIGNMENT.md` snapshot staleness caveats.
+  - `components/workspace/campaign-workspace.tsx`, `plan-approval-dialog.tsx`, `decision-context-panel.tsx`, `decision-overview.tsx`, `campaign-performance-overview.tsx`, `prediction-details-drawer.tsx`: removed coarse hardcoded mock titles on mixed/live/fallback runs, added explicit `Trained`/`Live`/`Mock`/`Mock fallback`/`Simulated` badges, and preserved saved historical provenance when `/health` changes.
+  - `lib/specialist-adapter.ts` & `lib/plan-comparison.ts`: preserved `"Trained model + simulated inputs"` on non-mock `trained_model` specialist outputs alongside simulated history, and tracked `llm_is_mock` & fallback transitions in version compatibility caveats.
+  - `tests/integration/provenance-and-mixed-modes.test.tsx` & `tests/formatters.test.ts`: tested all mixed runtime modes, fallbacks, historical plan preservation, WAPE > 100%, and `503 UPSTREAM_UNAVAILABLE` error recovery.
+- **Blocked Runtime Combinations (Requires User / Local Env Action):**
+  - **Real ML (`CAMPAIGNOS_ML_MODE=real`):** Blocked because local `.venv` runs Python 3.15.0 without `catboost`, `pyarrow`, `scikit-learn`, or `scipy`.
+  - **Live LLM (`CAMPAIGNOS_LLM_PROVIDER=gemini`):** Requires configuring `CAMPAIGNOS_LLM_API_KEY` locally in `.env` and restarting the backend.
+  - **Unmerged Upstream:** `origin/feat/llm-baseline-and-report` (`e1a4e8c`) adds an untracked LLM baseline runner script only; no committed LLM-only evaluation JSON artifact exists yet.
+
 ### Next Phase (Pending Approval)
-- **Phase 10:** Full ML, LLM, and Backend Integration Testing (once real ML / Gemini modes and any team evaluation handoffs are ready).
+- **Phase 11:** Responsive Layout Polish, Final Hackathon UI Refinement & Live Real-ML/Gemini Verification (once `.venv` ML dependencies and local API credentials are configured).

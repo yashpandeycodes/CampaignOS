@@ -38,6 +38,7 @@ import type {
 } from "@/lib/hooks/use-campaign-intake";
 import { getComparableRevisions } from "@/lib/plan-comparison";
 import { buildCampaignPredictionViewModel } from "@/lib/prediction-adapter";
+import { describePlanProvenance } from "@/lib/provenance";
 import { buildSpecialistAssessmentViewModel } from "@/lib/specialist-adapter";
 import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
 import type { AgentName, CampaignPlanResponse, CreatorProfile } from "@/types/contracts";
@@ -220,18 +221,7 @@ export function CampaignWorkspace({
   );
 
   const { metadata, allocation, plan_explanation: explanation } = plan;
-  const hasSimulatedOrMock =
-    metadata.ml_is_mock || metadata.llm_is_mock || metadata.data_contains_simulated_fields;
-
-  const provenanceSummary = [
-    metadata.ml_is_mock
-      ? `ML: Mock (${metadata.ml_model_name} ${metadata.ml_model_version})`
-      : `ML: ${metadata.ml_model_name} ${metadata.ml_model_version}`,
-    metadata.llm_is_mock ? `LLM: Mock (${metadata.llm_provider})` : `LLM: ${metadata.llm_provider}`,
-    metadata.data_contains_simulated_fields
-      ? "Creators: Simulated profiles & pricing"
-      : "Creators: Real dataset",
-  ].join(" · ");
+  const provenance = describePlanProvenance(metadata, explanation?.simulated_data_notice);
 
   const hasDisagreementOrReview =
     specialistModel.disagreements.length > 0 || specialistModel.review_flagged_creator_count > 0;
@@ -280,16 +270,13 @@ export function CampaignWorkspace({
 
   return (
     <div className="space-y-5">
-      {hasSimulatedOrMock ? (
+      {provenance.hasSimulatedOrMock || provenance.hasAnyFallback ? (
         <Alert
           variant="review"
-          title="Demo mode · Mock & simulated outputs"
-          description={
-            explanation?.simulated_data_notice ??
-            "This draft contains mock or simulated outputs and does not represent verified historical performance or real spend."
-          }
+          title={provenance.bannerTitle}
+          description={provenance.bannerDescription}
         >
-          <p className="mt-1.5 text-xs text-muted-text">{provenanceSummary}</p>
+          <p className="mt-1.5 text-xs text-muted-text">{provenance.summaryLine}</p>
         </Alert>
       ) : null}
 

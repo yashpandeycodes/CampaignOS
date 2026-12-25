@@ -15,6 +15,7 @@ import type {
   CampaignPredictionViewModel,
   CreatorPredictionViewModel,
 } from "@/lib/prediction-adapter";
+import { isFallbackIdentifier } from "@/lib/provenance";
 
 export interface PredictionDetailsDrawerProps {
   open: boolean;
@@ -44,7 +45,11 @@ export function PredictionDetailsDrawer({
       headerBadge={
         creator ? (
           <Badge variant={predictionModel.ml_is_mock ? "review" : "neutral"} size="sm">
-            {predictionModel.ml_is_mock ? "Mock ML prediction" : "Model prediction"}
+            {predictionModel.ml_is_mock
+              ? isFallbackIdentifier(predictionModel.ml_model_name)
+                ? "Mock ML fallback"
+                : "Mock ML prediction"
+              : "Model prediction"}
           </Badge>
         ) : undefined
       }
@@ -262,7 +267,11 @@ export function PredictionDetailsDrawer({
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-text">Prediction source</dt>
                 <dd className="font-medium text-foreground">
-                  {predictionModel.ml_is_mock ? "Deterministic mock stub" : "Trained model"}
+                  {predictionModel.ml_is_mock
+                    ? isFallbackIdentifier(predictionModel.ml_model_name)
+                      ? "Deterministic mock fallback"
+                      : "Deterministic mock stub"
+                    : "Trained model"}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">

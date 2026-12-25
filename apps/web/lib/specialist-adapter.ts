@@ -683,15 +683,16 @@ export function formatAgentProvenanceSummary(agent: SpecialistOverviewAgentSumma
   }
   const hasSim = agent.evidence_sources.includes("simulated");
   const hasMockEv = agent.evidence_sources.includes("mock_stub");
+  const hasTrained = agent.evidence_sources.includes("trained_model");
 
   if (agent.has_mock_agent) {
     return hasSim ? "Mock stub · simulated inputs" : "Mock stub";
   }
+  if (agent.has_non_mock_agent && hasTrained) {
+    return hasSim ? "Trained model + simulated inputs" : "Trained model";
+  }
   if (agent.has_non_mock_agent && (hasSim || hasMockEv)) {
     return "Deterministic rules · simulated inputs";
-  }
-  if (agent.has_non_mock_agent && agent.evidence_sources.includes("trained_model")) {
-    return "Trained model";
   }
   if (agent.has_non_mock_agent && agent.evidence_sources.includes("real_dataset")) {
     return "Deterministic rules · real dataset";

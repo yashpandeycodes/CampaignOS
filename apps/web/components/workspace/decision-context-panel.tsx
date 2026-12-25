@@ -5,6 +5,7 @@ import { ContextPanel } from "@/components/layout";
 import { Badge, Divider } from "@/components/ui";
 import { formatIsoDate, formatObjectiveLabel } from "@/lib/formatters";
 import type { RefinementActivityItem } from "@/lib/hooks/use-campaign-intake";
+import { describePlanProvenance } from "@/lib/provenance";
 import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
 import type { CampaignPlanResponse } from "@/types/contracts";
 
@@ -26,6 +27,7 @@ export function DecisionContextPanel({
   onOpenModelEvaluation,
 }: DecisionContextPanelProps) {
   const { interpreted_goal: interpretedGoal, allocation, metadata } = plan;
+  const provenance = describePlanProvenance(metadata);
 
   return (
     <ContextPanel
@@ -126,11 +128,12 @@ export function DecisionContextPanel({
                 <span>
                   {metadata.ml_model_name} {metadata.ml_model_version}
                 </span>
-                {metadata.ml_is_mock ? (
-                  <Badge variant="review" size="sm">
-                    Mock
-                  </Badge>
-                ) : null}
+                <Badge
+                  variant={provenance.mlStatusKind === "trained" ? "neutral" : "review"}
+                  size="sm"
+                >
+                  {provenance.mlBadgeLabel}
+                </Badge>
               </dd>
             </div>
 
@@ -138,18 +141,26 @@ export function DecisionContextPanel({
               <dt className="text-muted-text">Language model</dt>
               <dd className="flex items-center gap-1.5 font-mono text-[11px] text-foreground">
                 <span>{metadata.llm_provider}</span>
-                {metadata.llm_is_mock ? (
-                  <Badge variant="review" size="sm">
-                    Mock
-                  </Badge>
-                ) : null}
+                <Badge
+                  variant={provenance.llmStatusKind === "live" ? "neutral" : "review"}
+                  size="sm"
+                >
+                  {provenance.llmBadgeLabel}
+                </Badge>
               </dd>
             </div>
 
             <div className="flex items-center justify-between gap-2">
               <dt className="text-muted-text">Creator data</dt>
-              <dd className="font-medium text-foreground">
-                {metadata.data_contains_simulated_fields ? "Simulated" : "Real dataset"}
+              <dd className="flex items-center gap-1.5 font-medium text-foreground">
+                <span>
+                  {metadata.data_contains_simulated_fields ? "Simulated" : "Real dataset"}
+                </span>
+                {metadata.data_contains_simulated_fields ? (
+                  <Badge variant="review" size="sm">
+                    Simulated
+                  </Badge>
+                ) : null}
               </dd>
             </div>
           </dl>

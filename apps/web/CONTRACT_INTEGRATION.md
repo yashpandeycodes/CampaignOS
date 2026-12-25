@@ -100,6 +100,11 @@
     - Simulated backtest CPV (`0.0116`, `0.0149`) requires 4-decimal formatting (`formatNullableCpvInr(val, 4)`) so distinct values do not collide at `₹0.01`.
     - `model_metadata.json` omits explicit `model_data_cutoff` / `artifact_created_at`; frontend derives `2018-04-22T23:59:59+00:00` chronologically across `train`/`validation`/`calibration` and rejects chronological overlap.
     - No LLM-only forecasting baseline or follower-first backtest baseline exists in authoritative artifacts (`CREATOR_ALIGNMENT.md` also documents `0 / 7` catalog ID match against `1,969` historical channel-title IDs at cutoff `2018-04-22`); frontend surfaces these explicitly as unavailable/pending without fabrication.
+13. **Phase 10 — Runtime Capability, Mixed Provenance & Fallback Observations:**
+    - `backend/app/main.py` activates real ML via `CAMPAIGNOS_ML_MODE=real` (or fallback `CAMPAIGNOS_PREDICTION_MODE=real`) and Gemini via `CAMPAIGNOS_LLM_PROVIDER=gemini` + `CAMPAIGNOS_LLM_API_KEY` (default model `gemini-3.1-flash-lite`), defaulting `CAMPAIGNOS_*_ALLOW_MOCK_FALLBACK` to `false`. `.env.example` still references `CAMPAIGNOS_ARTIFACTS_DIR` (unused by `ml/predict.py`, which reads `artifacts/ml/`).
+    - When `allow_mock_fallback=true` triggers in `RealMLClient` or `GroundedLLMClient`, backend sets `ml_model_name="mock_stub_fallback"` or `llm_provider="mock_stub_fallback"` (`is_mock=true`); `GroundedLLMClient` does not reset `provider_name`/`is_mock` after a single fallback failure.
+    - Refining budget below minimum post price (`₹100` < `₹40,000`) yields `200 OK` with `optimizer_status="optimal"`, `total_spend_inr=0`, and `allocations=[]`, whereas conflicting constraints (`pinned` + `excluded` same creator) return `409 INFEASIBLE_BUDGET`.
+    - Live sunscreen campaign (`plan_7451ed4e2780`) returned `disagreements=[]` (`campaign_auditor` back/neutral across selected creators); UI renders `"0 disagreements"` honestly without fabricating conflicts.
 
 ---
 
@@ -116,3 +121,8 @@ Executed via [scripts/smoke-live-backend.mjs](file:///D:/CampaignOS/apps/web/scr
    - Budget reduction `"Reduce the campaign budget to ₹6 lakh."` → `plan_f273d23ae56e` (`status="draft"`, `parent_plan_id=plan_cd5f359fc6dc`, `budget_inr=600000`, `total_spend_inr=600000`).
    - `POST /api/v1/plans/plan_f273d23ae56e/approve` (`{}`) → `200 OK` (`status="approved"`, `approved_at="2026-12-25T11:28:01.895462Z"`).
    - Duplicate `POST /approve` & post-approval `POST /refine` on `plan_f273d23ae56e` → `409 INVALID_STATE`; `GET /api/v1/plans/plan_cd5f359fc6dc` confirmed original `v1` remained untouched in `"draft"` state.
+7. Phase 10 full lifecycle verification (`http://localhost:8000`, `ml_mode="mock"`, `llm_mode="mock"`, `optimizer_mode="ortools"`, `creator_data_source="simulated"`):
+   - Incomplete brief → `needs_clarification` (`q_budget`) → `/clarify` (`budget_inr: 800000`) → valid `draft`.
+   - Complete ₹10L sunscreen brief → `plan_7451ed4e2780` (`draft`, `spend=1000000`, `unalloc=0`, `cpv=2.89`, `cr_001/002/005/007`, `skipped: cr_003/004/006`, `disagreements: 0`, `trend_scout:mock`, `influencer_intel:mock`, `campaign_auditor:deterministic`).
+   - Refinements verified: ₹6L budget (`plan_bab942d140d3`), `max_posts_per_creator=2` (`plan_ec7b28d2a040`), exclude allocated `cr_001` (`plan_f30977790b0d`), pin `cr_001` (`plan_be2714c01d98`), engagement objective switch, unknown creator `cr_99999` → `needs_clarification` (`q_unknown_creator`), ₹100 budget → `200` `optimal` 0-spend draft, conflicting pin+exclude → `409 INFEASIBLE_BUDGET`, negative budget → `422 VALIDATION_ERROR`.
+   - Approved `plan_bab942d140d3` (`approved_at="2026-12-25T12:47:38.907653Z"`); duplicate approve & post-approve refine → `409`; `GET` original `plan_7451ed4e2780` confirmed preserved `draft` (`1000000`).

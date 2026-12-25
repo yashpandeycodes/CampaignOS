@@ -17,6 +17,7 @@ import {
   formatViewsCount,
 } from "@/lib/formatters";
 import type { CampaignPredictionViewModel } from "@/lib/prediction-adapter";
+import { isFallbackIdentifier } from "@/lib/provenance";
 
 export interface CampaignPerformanceOverviewProps {
   predictionModel: CampaignPredictionViewModel;
@@ -70,7 +71,11 @@ export function CampaignPerformanceOverview({
           </PanelTitle>
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant={mlIsMock ? "review" : "neutral"} size="sm">
-              {mlIsMock ? `Mock ML · ${modelName} ${modelVersion}` : `${modelName} ${modelVersion}`}
+              {mlIsMock
+                ? isFallbackIdentifier(modelName)
+                  ? `Mock fallback · ${modelName} ${modelVersion}`
+                  : `Mock ML · ${modelName} ${modelVersion}`
+                : `${modelName} ${modelVersion}`}
             </Badge>
             {hasSimulatedData ? (
               <Badge variant="review" size="sm">

@@ -20,6 +20,7 @@ import {
 } from "@/components/ui";
 import { formatIsoDate, formatIsoDateTime, formatObjectiveLabel } from "@/lib/formatters";
 import type { DraftVerificationStatus } from "@/lib/hooks/use-campaign-intake";
+import { describePlanProvenance } from "@/lib/provenance";
 import type { CampaignPlanResponse } from "@/types/contracts";
 
 export interface DecisionOverviewProps {
@@ -54,6 +55,7 @@ export function DecisionOverview({
   isMutating = false,
 }: DecisionOverviewProps) {
   const { interpreted_goal: interpretedGoal, plan_explanation: explanation } = plan;
+  const provenance = describePlanProvenance(plan.metadata);
 
   return (
     <Panel padding="md" className="sm:p-6" aria-labelledby="decision-overview-heading">
@@ -79,6 +81,13 @@ export function DecisionOverview({
             <span className="text-xs text-muted-text">
               Data as of {formatIsoDate(plan.as_of_date)}
             </span>
+            <Badge variant={provenance.llmStatusKind === "live" ? "neutral" : "review"} size="sm">
+              {provenance.llmStatusKind === "live"
+                ? `Live · ${plan.metadata.llm_provider}`
+                : provenance.llmStatusKind === "mock_fallback"
+                  ? `Fallback · ${plan.metadata.llm_provider}`
+                  : "Mock LLM"}
+            </Badge>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

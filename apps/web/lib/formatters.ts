@@ -33,7 +33,7 @@ export function formatRate(rate: number, decimals = 1): string {
 }
 
 /**
- * Null-safe rate formatter for optional/nullable [0, 1] engagement metrics.
+ * Null-safe rate formatter for optional/nullable [0, 1] probability, coverage, or engagement metrics.
  * Never coerces null or undefined to 0%.
  */
 export function formatNullableRate(
@@ -45,6 +45,21 @@ export function formatNullableRate(
     return fallback;
   }
   return formatRate(rate, decimals);
+}
+
+/**
+ * Formats decimal WAPE ratios (including values > 1.0, i.e., > 100%) without capping at 100%.
+ * Never coerces null or negative values to 0%.
+ */
+export function formatWapeRate(
+  wape: number | null | undefined,
+  decimals = 2,
+  fallback = "Unavailable",
+): string {
+  if (wape === null || wape === undefined || !Number.isFinite(wape) || wape < 0) {
+    return fallback;
+  }
+  return `${(wape * 100).toFixed(decimals)}%`;
 }
 
 /**

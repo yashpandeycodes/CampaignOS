@@ -19,6 +19,7 @@ import {
   formatSignedViewsDelta,
   formatViewsCount,
   formatViewsRange,
+  formatWapeRate,
 } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
@@ -137,5 +138,11 @@ describe("formatters", () => {
     expect(formatSignedPercentDelta(0)).toBe("0.0%");
     expect(formatSignedPercentDelta(null)).toBe("Unavailable");
     expect(formatSignedPercentDelta(Number.NaN)).toBe("Unavailable");
+
+    expect(formatWapeRate(0.728379)).toBe("72.84%");
+    expect(formatWapeRate(1.25)).toBe("125.00%");
+    expect(formatWapeRate(0)).toBe("0.00%");
+    expect(formatWapeRate(null)).toBe("Unavailable");
+    expect(formatWapeRate(-0.05)).toBe("Unavailable");
   });
 });
