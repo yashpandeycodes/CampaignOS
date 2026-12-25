@@ -11,6 +11,7 @@ import {
   PanelHeader,
   PanelTitle,
 } from "@/components/ui";
+import { getCreatorColorClass, getCreatorPatternStyle } from "@/lib/creator-colors";
 import {
   formatCompactViews,
   formatConfidenceLevel,
@@ -82,12 +83,17 @@ function PredictionRow({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
+            <span
+              aria-hidden="true"
+              style={getCreatorPatternStyle(row.creator_id)}
+              className={cn("h-3 w-3 shrink-0 rounded-full", getCreatorColorClass(row.creator_id))}
+            />
             <button
               type="button"
               aria-pressed={isSelected}
               onClick={() => onSelectCreator(isSelected ? null : row.creator_id)}
               className={cn(
-                "cursor-pointer rounded-[var(--radius-sm)] text-left text-sm font-semibold text-foreground hover:underline",
+                "min-h-6 cursor-pointer rounded-[var(--radius-sm)] py-0.5 text-left text-sm font-semibold text-foreground hover:underline",
                 FOCUS_RING_CLASS,
               )}
             >
@@ -154,7 +160,7 @@ function PredictionRow({
                 {row.interval_state === "valid" && scaleMax > 0 ? (
                   <div
                     aria-hidden="true"
-                    className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full border border-accent-border bg-accent-tint"
+                    className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full border border-accent bg-accent/25"
                     style={{
                       left: `${lowPct}%`,
                       width: `${Math.max(whiskerWidthPct, 0.75)}%`,
@@ -164,12 +170,12 @@ function PredictionRow({
 
                 <div
                   aria-hidden="true"
-                  className="absolute top-1/2 h-3.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-control-border"
+                  className="absolute top-1/2 h-3.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-border-control"
                   style={{ left: `${lowPct}%` }}
                 />
                 <div
                   aria-hidden="true"
-                  className="absolute top-1/2 h-3.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-control-border"
+                  className="absolute top-1/2 h-3.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-border-control"
                   style={{ left: `${highPct}%` }}
                 />
 
@@ -189,7 +195,7 @@ function PredictionRow({
         )}
 
         {/* Explicitly scoped numeric metrics with units */}
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-border pt-3 text-xs sm:grid-cols-5">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-border pt-3 text-xs sm:grid-cols-3 xl:grid-cols-5">
           <div>
             <dt className="text-muted-text">Low ({postUnit})</dt>
             <dd className="mt-0.5 tabular-nums font-medium text-foreground">
@@ -216,18 +222,20 @@ function PredictionRow({
                 : row.baseline_recent_avg_views !== null
                   ? `${formatViewsCount(row.baseline_recent_avg_views)} views`
                   : "Unavailable"}
+              {row.has_no_historical_posts ? (
+                <span className="mt-0.5 block font-normal text-[11px] text-review-text">
+                  0 historical posts · not compared to forecast
+                </span>
+              ) : row.baseline_is_zero ? (
+                <span className="mt-0.5 block font-normal text-[11px] text-review-text">
+                  Zero historical baseline ({row.sample_size_posts ?? "unknown"} posts)
+                </span>
+              ) : row.baseline_recent_avg_views !== null ? (
+                <span className="mt-0.5 block font-normal text-[11px] text-muted-text">
+                  1 post · pre-campaign history
+                </span>
+              ) : null}
             </dd>
-            {row.has_no_historical_posts ? (
-              <span className="text-[11px] text-review-text">
-                0 historical posts · not compared to forecast
-              </span>
-            ) : row.baseline_is_zero ? (
-              <span className="text-[11px] text-review-text">
-                Zero historical baseline ({row.sample_size_posts ?? "unknown"} posts)
-              </span>
-            ) : row.baseline_recent_avg_views !== null ? (
-              <span className="text-[11px] text-muted-text">1 post · pre-campaign history</span>
-            ) : null}
           </div>
           <div>
             <dt className="text-muted-text">1st-post predicted CPV</dt>
@@ -235,12 +243,12 @@ function PredictionRow({
               {row.predicted_cpv_inr !== null
                 ? `${formatNullableCpvInr(row.predicted_cpv_inr)} / view`
                 : "Unavailable"}
+              {row.predicted_cpv_inr !== null ? (
+                <span className="mt-0.5 block font-normal text-[11px] text-muted-text">
+                  INR per predicted view · 1st post only
+                </span>
+              ) : null}
             </dd>
-            {row.predicted_cpv_inr !== null ? (
-              <span className="text-[11px] text-muted-text">
-                INR per predicted view · 1st post only
-              </span>
-            ) : null}
           </div>
         </dl>
       </div>
@@ -277,6 +285,17 @@ export function CreatorPredictionComparison({
       </PanelHeader>
 
       <PanelContent className="space-y-4">
+        {predictionModel.all_cold_start_on_simulated && rows.length > 0 ? (
+          <div
+            role="status"
+            className="rounded-[var(--radius-sm)] border border-review-border bg-review-tint px-3 py-2 text-xs leading-relaxed text-review-text"
+          >
+            {rows.length === 1
+              ? "This allocated creator uses a simulated catalog ID with 0 historical matches in the trained model dataset, producing a low-confidence cold-start forecast."
+              : `All ${rows.length} allocated creators use simulated catalog IDs with 0 historical matches in the trained model dataset, so per-post cold-start forecasts are identical; row totals scale with allocated posts.`}
+          </div>
+        ) : null}
+
         {rows.length === 0 ? (
           <EmptyState
             icon={<BarChart3 className="h-5 w-5" aria-hidden="true" />}
@@ -298,7 +317,7 @@ export function CreatorPredictionComparison({
                 <span className="inline-flex items-center gap-1.5">
                   <span
                     aria-hidden="true"
-                    className="h-2 w-5 rounded-full border border-accent-border bg-accent-tint"
+                    className="h-2 w-5 rounded-full border border-accent bg-accent/25"
                   />
                   <span>Low – high scenario range (allocated posts)</span>
                 </span>
@@ -307,7 +326,7 @@ export function CreatorPredictionComparison({
               {scaleMax > 0 ? (
                 <div
                   aria-hidden="true"
-                  className="flex items-center gap-4 tabular-nums text-[11px] font-medium text-muted-text"
+                  className="flex w-full items-center justify-between gap-4 tabular-nums text-[11px] font-medium text-muted-text sm:w-auto sm:gap-6"
                 >
                   <span>0 views</span>
                   <span>{formatCompactViews(midpoint)} views</span>

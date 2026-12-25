@@ -167,7 +167,7 @@ export function SpecialistEvidenceCard({
                 aria-expanded={techOpen}
                 onClick={() => setTechOpen((prev) => !prev)}
                 className={cn(
-                  "flex cursor-pointer items-center gap-1.5 rounded-[var(--radius-sm)] text-xs font-medium text-muted-text hover:text-foreground",
+                  "-ml-2 flex min-h-7 cursor-pointer items-center gap-1.5 rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-muted-text hover:text-foreground",
                   FOCUS_RING_CLASS,
                 )}
               >
@@ -211,7 +211,7 @@ export function SpecialistEvidenceCard({
                     </p>
                     <ul className="space-y-1 font-mono text-[11px] text-secondary-text">
                       {rec.evidence.map((raw, i) => (
-                        <li key={`${raw.metric_name}-${i}`}>
+                        <li key={`${raw.metric_name}-${i}`} className="break-all">
                           {raw.metric_name} = {String(raw.value)}
                           {raw.unit ? ` (${raw.unit})` : ""} [{raw.source}]
                         </li>

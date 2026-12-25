@@ -24,7 +24,10 @@ export function DecisionRegion({
     <Component
       id={as === "main" ? "main-content" : undefined}
       tabIndex={as === "main" ? -1 : undefined}
-      className={cn("min-w-0 flex-1 space-y-5 outline-none", className)}
+      className={cn(
+        "min-w-0 flex-1 scroll-mt-28 space-y-5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas lg:scroll-mt-20",
+        className,
+      )}
     >
       {title || description || actions ? (
         <div className="flex flex-wrap items-start justify-between gap-3">

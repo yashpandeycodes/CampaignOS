@@ -21,11 +21,11 @@ export function WorkspaceHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 z-[var(--z-header)] border-b border-border bg-surface/95 backdrop-blur-xs",
+        "relative z-[var(--z-header)] border-b border-border bg-surface/95 backdrop-blur-xs md:sticky md:top-0",
         className,
       )}
     >
-      <div className="mx-auto flex min-h-14 w-full max-w-[1360px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
+      <div className="mx-auto flex min-h-14 w-full max-w-[1440px] flex-wrap items-center justify-between gap-2.5 px-4 py-2 sm:gap-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           {brandMark}
           <div className="min-w-0">
@@ -43,7 +43,7 @@ export function WorkspaceHeader({
         {navigation ? <div className="order-3 w-full lg:order-2 lg:w-auto">{navigation}</div> : null}
 
         {actions ? (
-          <div className="order-2 flex shrink-0 flex-wrap items-center gap-2 lg:order-3">
+          <div className="order-2 flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 lg:order-3 lg:shrink-0">
             {actions}
           </div>
         ) : null}

@@ -5,7 +5,7 @@ import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
 
 export const buttonVariants = cva(
   [
-    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-md)] font-medium",
+    "inline-flex max-w-full items-center justify-center gap-2 whitespace-normal text-center sm:whitespace-nowrap rounded-[var(--radius-md)] font-medium",
     "transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
     "disabled:pointer-events-none disabled:border-border-disabled disabled:bg-disabled-bg disabled:text-disabled-text",
     "cursor-pointer select-none",

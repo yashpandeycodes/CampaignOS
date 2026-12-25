@@ -1,0 +1,31 @@
+{
+  "budget_inr_simulated": 1000000,
+  "cost_per_post_inr_simulated": 100000,
+  "is_simulated_pricing": true,
+  "dataset_fingerprint": "09b4eb71295752705e472ebefeac9d2afab4177b7a818af795dea62744a48eb2",
+  "test_rows_evaluated": 821,
+  "model_metrics": {
+    "mae": 1123116.83,
+    "rmse": 2887717.24,
+    "wape": 0.728379,
+    "coverage": 0.7588,
+    "median_interval_width": 1386875.03
+  },
+  "model_top_k_selection": {
+    "posts_selected": 10,
+    "spend_inr_simulated": 1000000,
+    "unallocated_inr_simulated": 0,
+    "predicted_views_sum": 19907961.29,
+    "realized_views_sum": 85992981.0,
+    "realized_cpv_inr_simulated": 0.0116
+  },
+  "recent_mean_baseline_top_k_selection": {
+    "posts_selected": 10,
+    "spend_inr_simulated": 1000000,
+    "unallocated_inr_simulated": 0,
+    "predicted_views_sum": 162171344.53,
+    "realized_views_sum": 67065746.0,
+    "realized_cpv_inr_simulated": 0.0149
+  },
+  "disclaimer": "Proxy backtest using simulated flat pricing on historical trending snapshots. Does not establish causal lift or real sponsored campaign ROI."
+}

@@ -1,5 +1,6 @@
 import type { ApiClient } from "@/lib/api-client";
 import { executeContractRequest } from "@/lib/services/service-utils";
+import { API_TIMEOUT_MS } from "@/lib/services/timeout-policy";
 import {
   validateCampaignPlanRequest,
   validateCampaignPlanResponse,
@@ -46,7 +47,10 @@ export async function createPlan(
     validateResponse: validateCampaignPlanResponse,
     expectSchemaVersion: true,
     client,
-    requestOptions: options,
+    requestOptions: {
+      timeoutMs: API_TIMEOUT_MS.createPlan,
+      ...options,
+    },
   });
 }
 
@@ -66,7 +70,10 @@ export async function getPlan(
     validateResponse: validateCampaignPlanResponse,
     expectSchemaVersion: true,
     client,
-    requestOptions: options,
+    requestOptions: {
+      timeoutMs: API_TIMEOUT_MS.readOnly,
+      ...options,
+    },
   });
 }
 
@@ -89,7 +96,10 @@ export async function clarifyPlan(
     validateResponse: validateCampaignPlanResponse,
     expectSchemaVersion: true,
     client,
-    requestOptions: options,
+    requestOptions: {
+      timeoutMs: API_TIMEOUT_MS.clarifyPlan,
+      ...options,
+    },
   });
 }
 
@@ -112,7 +122,10 @@ export async function refinePlan(
     validateResponse: validateCampaignPlanResponse,
     expectSchemaVersion: true,
     client,
-    requestOptions: options,
+    requestOptions: {
+      timeoutMs: API_TIMEOUT_MS.refinePlan,
+      ...options,
+    },
   });
 }
 
@@ -135,6 +148,9 @@ export async function approvePlan(
     validateResponse: validateCampaignPlanResponse,
     expectSchemaVersion: true,
     client,
-    requestOptions: options,
+    requestOptions: {
+      timeoutMs: API_TIMEOUT_MS.approvePlan,
+      ...options,
+    },
   });
 }

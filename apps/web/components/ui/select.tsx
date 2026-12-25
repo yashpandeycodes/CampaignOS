@@ -21,14 +21,14 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   const sizeClass = size === "sm" ? "h-8 text-xs" : "h-9 text-sm";
 
   return (
-    <div className="relative">
+    <div className="relative w-full min-w-0">
       <select
         ref={ref}
         aria-invalid={invalid || undefined}
         className={cn(
           CONTROL_FIELD_CLASS,
           sizeClass,
-          "appearance-none pl-3 pr-9",
+          "min-w-0 appearance-none truncate pl-3 pr-9",
           invalid && "border-destructive-accent focus-visible:ring-destructive-accent",
           className,
         )}

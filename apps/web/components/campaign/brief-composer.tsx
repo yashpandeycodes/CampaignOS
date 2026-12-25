@@ -14,6 +14,7 @@ export interface BriefComposerProps {
   value: string;
   onChange: (nextValue: string) => void;
   onSubmit: () => void;
+  onCancel?: () => void;
   onClear?: () => void;
   onRetryHealth?: () => void;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
@@ -29,6 +30,7 @@ export function BriefComposer({
   value,
   onChange,
   onSubmit,
+  onCancel,
   onClear,
   onRetryHealth,
   textareaRef,
@@ -77,7 +79,13 @@ export function BriefComposer({
   };
 
   return (
-    <form ref={formRef} onSubmit={handleFormSubmit} noValidate aria-label="Campaign brief composer">
+    <form
+      ref={formRef}
+      onSubmit={handleFormSubmit}
+      noValidate
+      aria-busy={isSubmitting}
+      aria-label="Campaign brief composer"
+    >
       <Panel padding="md" className="sm:p-5">
         <PanelContent className="mt-0 space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -116,6 +124,34 @@ export function BriefComposer({
             <p id={errorId} role="alert" className="text-xs font-medium text-destructive-text">
               {effectiveValidationError}
             </p>
+          ) : null}
+
+          {isSubmitting ? (
+            <Alert
+              variant="info"
+              title="Generating campaign plan…"
+              description="Running goal parsing, creator view predictions, and budget optimization. With live AI active, this can take up to 90 seconds; your brief remains preserved."
+              action={
+                onCancel ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      onCancel();
+                      window.requestAnimationFrame(() => {
+                        (
+                          textareaRef?.current ??
+                          formRef.current?.querySelector("textarea")
+                        )?.focus();
+                      });
+                    }}
+                  >
+                    Cancel request
+                  </Button>
+                ) : null
+              }
+            />
           ) : null}
 
           {submitError ? (

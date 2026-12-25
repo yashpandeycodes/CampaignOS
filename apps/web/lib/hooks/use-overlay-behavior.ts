@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -16,12 +16,27 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
     (el) =>
       !el.hasAttribute("disabled") &&
       el.getAttribute("aria-hidden") !== "true" &&
+      !el.closest("[aria-hidden='true']") &&
       !el.closest("[hidden]"),
   );
 }
 
 let activeOverlayCount = 0;
 let previousBodyOverflow: string | null = null;
+const inertedSiblings = new Set<HTMLElement>();
+
+function setSiblingInert(el: HTMLElement, inert: boolean): void {
+  const maybeInertEl = el as unknown as { inert?: boolean };
+  if (typeof maybeInertEl.inert === "boolean") {
+    maybeInertEl.inert = inert;
+    return;
+  }
+  if (inert) {
+    el.setAttribute("aria-hidden", "true");
+  } else {
+    el.removeAttribute("aria-hidden");
+  }
+}
 
 export interface UseOverlayBehaviorOptions {
   open: boolean;
@@ -50,19 +65,51 @@ export function useOverlayBehavior({
     onCloseRef.current = onClose;
   }, [onClose]);
 
+  useLayoutEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    if (activeOverlayCount === 0) {
+      previousBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      for (const child of Array.from(document.body.children)) {
+        if (
+          child instanceof HTMLElement &&
+          child.dataset.overlayPortal !== "true" &&
+          child.tagName !== "SCRIPT"
+        ) {
+          setSiblingInert(child, true);
+          inertedSiblings.add(child);
+        }
+      }
+    }
+    activeOverlayCount += 1;
+
+    return () => {
+      activeOverlayCount = Math.max(0, activeOverlayCount - 1);
+      if (activeOverlayCount === 0) {
+        document.body.style.overflow = previousBodyOverflow ?? "";
+        previousBodyOverflow = null;
+        for (const el of inertedSiblings) {
+          setSiblingInert(el, false);
+        }
+        inertedSiblings.clear();
+      }
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) {
       return;
     }
 
-    const previouslyFocused =
+    const rawActive =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
-    if (activeOverlayCount === 0) {
-      previousBodyOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-    }
-    activeOverlayCount += 1;
+    const previouslyFocused =
+      rawActive && rawActive !== document.body && rawActive !== document.documentElement
+        ? rawActive
+        : null;
 
     const focusTimer = window.requestAnimationFrame(() => {
       const container = containerRef.current;
@@ -86,6 +133,9 @@ export function useOverlayBehavior({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        if (containerRef.current?.querySelector("[data-tooltip-open='true']")) {
+          return;
+        }
         event.stopPropagation();
         onCloseRef.current();
         return;
@@ -131,14 +181,17 @@ export function useOverlayBehavior({
       window.cancelAnimationFrame(focusTimer);
       document.removeEventListener("keydown", handleKeyDown, true);
 
-      activeOverlayCount = Math.max(0, activeOverlayCount - 1);
-      if (activeOverlayCount === 0) {
-        document.body.style.overflow = previousBodyOverflow ?? "";
-        previousBodyOverflow = null;
-      }
-
-      if (previouslyFocused && document.contains(previouslyFocused)) {
+      if (
+        previouslyFocused &&
+        document.contains(previouslyFocused) &&
+        previouslyFocused !== document.body
+      ) {
         previouslyFocused.focus();
+      } else if (activeOverlayCount === 0) {
+        const mainRegion = document.getElementById("main-content");
+        if (mainRegion instanceof HTMLElement) {
+          mainRegion.focus();
+        }
       }
     };
   }, [open, containerRef, initialFocusRef]);

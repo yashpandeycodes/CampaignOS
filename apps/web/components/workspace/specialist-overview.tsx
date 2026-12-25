@@ -59,7 +59,7 @@ export function SpecialistOverview({
       </PanelHeader>
 
       <PanelContent>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {agents.map((agent) => {
             const Icon = AGENT_ICONS[agent.agent];
             const isActiveFilter = activeAgentFilter === agent.agent;
@@ -131,7 +131,7 @@ export function SpecialistOverview({
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="text-muted-text">Confidence labels</span>
                     <span className="font-medium text-foreground">
                       {formatSpecialistConfidenceList(agent.confidence_levels)}

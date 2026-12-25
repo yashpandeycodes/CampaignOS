@@ -1,15 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { HelpCircle, RotateCcw } from "lucide-react";
 import { BackendStatus } from "@/components/campaign/backend-status";
 import { BriefComposer, type ComposerStatusNotice } from "@/components/campaign/brief-composer";
 import { ClarificationPanel } from "@/components/campaign/clarification-panel";
 import { ExamplePrompts, type ExamplePromptItem } from "@/components/campaign/example-prompts";
 import { SpecialistAgents } from "@/components/campaign/specialist-agents";
+import { ModelEvaluationView } from "@/components/evaluation";
 import { CampaignWorkspace, DecisionContextPanel } from "@/components/workspace";
 import { AppShell, DecisionRegion, WorkspaceHeader } from "@/components/layout";
 import { Button, Dialog, Divider } from "@/components/ui";
+import {
+  buildModelEvaluationViewModel,
+  DEFAULT_EVALUATION_ARTIFACTS,
+} from "@/lib/evaluation-adapter";
+import { formatInr } from "@/lib/formatters";
 import {
   useCampaignIntake,
   type HealthStatus,
@@ -17,12 +23,14 @@ import {
 } from "@/lib/hooks/use-campaign-intake";
 import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
 import type { CampaignPlanResponse } from "@/types/contracts";
+import type { EvaluationArtifactBundle } from "@/types/evaluation";
 
 export interface CampaignIntakeProps {
   integrationAvailable?: boolean;
   initialBrief?: string;
   initialPlan?: CampaignPlanResponse | null;
   services?: Partial<IntakeServices>;
+  evaluationArtifacts?: EvaluationArtifactBundle;
 }
 
 function CampaignLogoMark() {
@@ -83,6 +91,7 @@ export function CampaignIntake({
   initialBrief = "",
   initialPlan = null,
   services,
+  evaluationArtifacts,
 }: CampaignIntakeProps) {
   const intake = useCampaignIntake({
     initialBrief,
@@ -162,21 +171,55 @@ export function CampaignIntake({
     });
   };
 
+  const evaluationModel = useMemo(
+    () =>
+      buildModelEvaluationViewModel(evaluationArtifacts ?? DEFAULT_EVALUATION_ARTIFACTS, {
+        health: intake.health,
+        activePlan: intake.plan,
+      }),
+    [evaluationArtifacts, intake.health, intake.plan],
+  );
+
   const statusNotice = buildStatusNotice(intake.healthStatus, intake.healthError);
+  const showEvaluation = intake.workspaceView === "evaluation";
   const hasDraftPlan =
     Boolean(intake.plan) &&
     (intake.plan?.status === "draft" || intake.plan?.status === "approved");
   const showClarification =
     Boolean(intake.plan) &&
+    !showEvaluation &&
     (intake.uiStatus === "needs_clarification" ||
       intake.uiStatus === "submitting_clarification" ||
       (intake.uiStatus === "error" && intake.errorState?.origin === "clarification"));
   const showWorkspace =
     hasDraftPlan && intake.workspaceView === "plan" && !showClarification && Boolean(intake.plan);
 
-  const headerSubtitle = showWorkspace && intake.plan
-    ? `Campaign ${intake.plan.campaign_id} · ${intake.plan.status === "approved" ? "Approved plan" : "Draft workspace"}`
-    : undefined;
+  const evaluationReturnLabel = hasDraftPlan
+    ? intake.preEvaluationView === "brief"
+      ? "Back to campaign brief"
+      : intake.plan?.status === "approved"
+        ? "Return to approved plan"
+        : "Return to current plan"
+    : intake.plan?.status === "needs_clarification"
+      ? "Resume clarification"
+      : "Back to campaign brief";
+
+  const headerSubtitle = showEvaluation
+    ? "Model evaluation & calibration"
+    : showWorkspace && intake.plan
+      ? `Campaign ${intake.plan.campaign_id} · ${intake.plan.status === "approved" ? "Approved plan" : "Draft workspace"}${
+          intake.plan.allocation ? ` · ${formatInr(intake.plan.allocation.budget_inr)}` : ""
+        }`
+      : undefined;
+
+  const focusMainRegion = () => {
+    window.requestAnimationFrame(() => {
+      const main = document.getElementById("main-content");
+      if (main instanceof HTMLElement) {
+        main.focus();
+      }
+    });
+  };
 
   return (
     <AppShell
@@ -186,46 +229,68 @@ export function CampaignIntake({
           subtitle={headerSubtitle}
           brandMark={<CampaignLogoMark />}
           navigation={
-            hasDraftPlan ? (
-              <nav
-                aria-label="Workspace views"
-                className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-border bg-subtle p-0.5"
+            <nav
+              aria-label="Workspace views"
+              className="flex max-w-full items-center gap-1 overflow-x-auto rounded-[var(--radius-md)] border border-border bg-subtle p-0.5"
+            >
+              <button
+                type="button"
+                aria-current={intake.workspaceView === "brief" ? "page" : undefined}
+                onClick={() => {
+                  intake.switchToBrief();
+                  window.requestAnimationFrame(() => {
+                    composerRef.current?.focus();
+                  });
+                }}
+                className={cn(
+                  "min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] sm:px-3",
+                  FOCUS_RING_CLASS,
+                  intake.workspaceView === "brief"
+                    ? "border-border-control bg-surface text-foreground shadow-xs"
+                    : "border-transparent text-secondary-text hover:text-foreground",
+                )}
               >
-                <button
-                  type="button"
-                  aria-current={intake.workspaceView === "brief" ? "page" : undefined}
-                  onClick={() => {
-                    intake.switchToBrief();
-                    window.requestAnimationFrame(() => {
-                      composerRef.current?.focus();
-                    });
-                  }}
-                  className={cn(
-                    "cursor-pointer rounded-[var(--radius-sm)] px-3 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
-                    FOCUS_RING_CLASS,
-                    intake.workspaceView === "brief"
-                      ? "bg-surface text-foreground shadow-xs"
-                      : "text-secondary-text hover:text-foreground",
-                  )}
-                >
-                  Brief
-                </button>
+                {!hasDraftPlan && intake.plan?.status === "needs_clarification"
+                  ? "Clarification"
+                  : "Brief"}
+              </button>
+              {hasDraftPlan ? (
                 <button
                   type="button"
                   aria-current={intake.workspaceView === "plan" ? "page" : undefined}
-                  onClick={intake.switchToPlan}
+                  onClick={() => {
+                    intake.switchToPlan();
+                    focusMainRegion();
+                  }}
                   className={cn(
-                    "cursor-pointer rounded-[var(--radius-sm)] px-3 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
+                    "min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] sm:px-3",
                     FOCUS_RING_CLASS,
                     intake.workspaceView === "plan"
-                      ? "bg-surface text-foreground shadow-xs"
-                      : "text-secondary-text hover:text-foreground",
+                      ? "border-border-control bg-surface text-foreground shadow-xs"
+                      : "border-transparent text-secondary-text hover:text-foreground",
                   )}
                 >
                   Current plan
                 </button>
-              </nav>
-            ) : undefined
+              ) : null}
+              <button
+                type="button"
+                aria-current={intake.workspaceView === "evaluation" ? "page" : undefined}
+                onClick={() => {
+                  intake.switchToEvaluation();
+                  focusMainRegion();
+                }}
+                className={cn(
+                  "min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] sm:px-3",
+                  FOCUS_RING_CLASS,
+                  intake.workspaceView === "evaluation"
+                    ? "border-border-control bg-surface text-foreground shadow-xs"
+                    : "border-transparent text-secondary-text hover:text-foreground",
+                )}
+              >
+                Model evaluation
+              </button>
+            </nav>
           }
           actions={
             <div className="flex flex-wrap items-center gap-2">
@@ -249,29 +314,33 @@ export function CampaignIntake({
               <Button
                 variant="ghost"
                 size="sm"
-                leadingIcon={<HelpCircle className="h-4 w-4" aria-hidden="true" />}
+                leadingIcon={<HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />}
                 onClick={() => setHelpOpen(true)}
               >
-                <span className={hasDraftPlan ? "hidden sm:inline" : undefined}>How it works</span>
+                <span className={hasDraftPlan ? "sr-only sm:not-sr-only" : undefined}>
+                  How it works
+                </span>
               </Button>
             </div>
           }
         />
       }
       contextPanel={
-        showWorkspace && intake.plan ? (
+        showWorkspace && intake.plan && !intake.compareMode ? (
           <DecisionContextPanel
             plan={intake.plan}
             originalBrief={intake.brief}
             collapsed={contextCollapsed}
             onCollapsedChange={setContextCollapsed}
+            refinementActivities={intake.refinementActivities}
+            onOpenModelEvaluation={intake.switchToEvaluation}
           />
         ) : undefined
       }
-      contentClassName={showWorkspace ? "py-6 sm:py-8" : "max-w-3xl py-6 sm:py-9"}
+      contentClassName={showWorkspace || showEvaluation ? "py-6 sm:py-8" : "max-w-3xl py-6 sm:py-9"}
     >
       <DecisionRegion className="space-y-6">
-        {!showWorkspace ? (
+        {!showWorkspace && !showEvaluation ? (
           <div className="space-y-1.5">
             <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-[28px] sm:leading-tight">
               What are we planning today?
@@ -283,7 +352,13 @@ export function CampaignIntake({
           </div>
         ) : null}
 
-        {showWorkspace && intake.plan ? (
+        {showEvaluation ? (
+          <ModelEvaluationView
+            evaluation={evaluationModel}
+            returnLabel={evaluationReturnLabel}
+            onReturnToCampaign={intake.returnFromEvaluation}
+          />
+        ) : showWorkspace && intake.plan ? (
           <CampaignWorkspace
             plan={intake.plan}
             originalBrief={intake.brief}
@@ -295,6 +370,48 @@ export function CampaignIntake({
             onVerifyPlan={intake.verifySavedPlan}
             onEditBrief={handleEditBrief}
             onStartNewBrief={handleStartNewBrief}
+            refinement={{
+              latestPlan: intake.latestPlan ?? intake.plan,
+              revisions: intake.revisions,
+              activeRevisionIndex: intake.activeRevisionIndex,
+              isViewingHistoricalRevision: intake.isViewingHistoricalRevision,
+              intermediateParentMap: intake.intermediateParentMap,
+              compareMode: intake.compareMode,
+              onSelectRevisionIndex: intake.selectRevisionIndex,
+              onToggleCompareMode: intake.toggleCompareMode,
+              onSetCompareMode: intake.setCompareMode,
+              instruction: intake.refinementInstruction,
+              onInstructionChange: intake.updateRefinementInstruction,
+              onPopulateSuggestion: intake.populateRefinementSuggestion,
+              stagedConstraints: intake.stagedConstraints,
+              onTogglePinCreator: intake.togglePinCreator,
+              onToggleExcludeCreator: intake.toggleExcludeCreator,
+              onClearStagedConstraints: intake.clearStagedConstraints,
+              validationError: intake.refinementValidationError,
+              submitError: intake.refinementError,
+              isSubmitting: intake.isRefining,
+              integrationAvailable: intake.isBackendAvailable,
+              onSubmit: intake.submitRefinement,
+              onCancel: intake.cancelRefinementRequest,
+              pendingClarification: intake.refinementClarification,
+              clarificationAnswers: intake.refinementClarifyAnswers,
+              clarificationValidationErrors: intake.refinementClarifyValidationErrors,
+              isSubmittingClarification: intake.isSubmittingRefinementClarification,
+              clarificationError: intake.refinementClarifyError,
+              onClarificationAnswerChange: intake.updateRefinementClarifyAnswer,
+              onSubmitClarification: intake.submitRefinementClarification,
+              onDismissClarification: intake.dismissRefinementClarification,
+              activities: intake.refinementActivities,
+            }}
+            approval={{
+              isApproving: intake.isApproving,
+              isCheckingStatus: intake.isCheckingApprovalStatus,
+              approvalError: intake.approvalError,
+              integrationAvailable: intake.isBackendAvailable,
+              onConfirmApprove: intake.approveCurrentPlan,
+              onCheckSavedStatus: intake.checkApprovalStatus,
+              onClearApprovalError: intake.clearApprovalError,
+            }}
           />
         ) : showClarification && intake.plan ? (
           <ClarificationPanel
@@ -304,6 +421,7 @@ export function CampaignIntake({
             answers={intake.answers}
             onAnswerChange={intake.updateAnswer}
             onSubmitAnswers={handleClarificationSubmit}
+            onCancel={intake.cancelPlanRequest}
             onEditBrief={handleEditBrief}
             onRetryHealth={intake.retryHealth}
             registerTextareaRef={(questionId, node) => {
@@ -328,6 +446,7 @@ export function CampaignIntake({
               value={intake.brief}
               onChange={intake.updateBrief}
               onSubmit={handleBriefSubmit}
+              onCancel={intake.cancelPlanRequest}
               onClear={handleClearBrief}
               onRetryHealth={intake.retryHealth}
               textareaRef={composerRef}
@@ -367,12 +486,25 @@ export function CampaignIntake({
       >
         <div className="space-y-3 text-sm leading-relaxed text-secondary-text">
           <p>
-            Start by describing what you are launching, who you want to reach, and your budget in
-            ordinary language—no filter forms required.
+            1. <strong className="font-medium text-foreground">Describe your goal:</strong> Enter
+            what you are launching, target audience, and budget in plain language. If key details
+            are missing, the backend asks focused clarification questions while keeping your brief
+            editable.
           </p>
           <p>
-            If a critical detail (such as campaign budget) is missing, the backend asks focused
-            clarification questions while keeping your original brief editable.
+            2. <strong className="font-medium text-foreground">Review allocation &amp; forecasts:</strong>{" "}
+            Inspect optimized creator spend, quantile view ranges (low / p50 / high), historical
+            baselines, and uncalibrated interval disclosures.
+          </p>
+          <p>
+            3. <strong className="font-medium text-foreground">Audit specialists &amp; refine:</strong>{" "}
+            Review Trend Scout, Influencer Intel, and Campaign Auditor evidence or disagreements,
+            then adjust budget or pin/exclude creators conversationally.
+          </p>
+          <p>
+            4. <strong className="font-medium text-foreground">Compare &amp; approve:</strong>{" "}
+            Compare revised drafts side by side, approve an eligible non-empty plan, and inspect
+            offline model benchmarks in Model evaluation.
           </p>
           <Divider />
           <p className="text-xs text-muted-text">

@@ -61,7 +61,7 @@ export function Tabs({
 
   return (
     <TabsContext.Provider value={{ baseId, activeValue, setActiveValue, variant, listRef }}>
-      <div className={cn("w-full", className)}>{children}</div>
+      <div className={cn("w-full min-w-0", className)}>{children}</div>
     </TabsContext.Provider>
   );
 }
@@ -170,8 +170,8 @@ export function TabsTrigger({ value, disabled = false, children, className }: Ta
           : cn(
               "rounded-[var(--radius-sm)] px-3 py-1.5 text-xs",
               isSelected
-                ? "bg-surface text-foreground shadow-xs"
-                : "text-secondary-text hover:text-foreground",
+                ? "border border-border-control bg-surface text-foreground shadow-xs"
+                : "border border-transparent text-secondary-text hover:text-foreground",
             ),
         className,
       )}
