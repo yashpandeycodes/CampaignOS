@@ -114,6 +114,11 @@ describe("useCampaignIntake", () => {
         services: {
           isConfigured: () => true,
           getHealth: vi.fn().mockResolvedValue({ ok: true, data: mockHealth, status: 200 }),
+          listCreators: vi.fn().mockResolvedValue({
+            ok: true,
+            data: { creators: [], total_count: 0, contains_simulated_data: false },
+            status: 200,
+          }),
           clarifyPlan,
         },
       }),

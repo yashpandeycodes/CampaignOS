@@ -180,3 +180,76 @@ export function formatViewsRange(
   }
   return formatQuantileRange(range);
 }
+
+/**
+ * Formats integer view counts without coercing null/undefined/NaN/negative values to 0.
+ */
+export function formatViewsCount(
+  count: number | null | undefined,
+  fallback = "Unavailable",
+): string {
+  if (count === null || count === undefined || !Number.isFinite(count) || count < 0) {
+    return fallback;
+  }
+  return integerFormatter.format(Math.round(count));
+}
+
+/**
+ * Compact axis tick formatter using Indian grouping (e.g. 50K, 1L) without rounding away 0.
+ */
+export function formatCompactViews(count: number | null | undefined, fallback = "—"): string {
+  if (count === null || count === undefined || !Number.isFinite(count) || count < 0) {
+    return fallback;
+  }
+  if (count === 0) {
+    return "0";
+  }
+  if (count >= 100_000) {
+    const lakhs = count / 100_000;
+    return `${Number.isInteger(lakhs) ? lakhs : lakhs.toFixed(1)}L`;
+  }
+  if (count >= 1_000) {
+    const thousands = count / 1_000;
+    return `${Number.isInteger(thousands) ? thousands : thousands.toFixed(1)}K`;
+  }
+  return integerFormatter.format(Math.round(count));
+}
+
+const OBJECTIVE_LABELS: Readonly<Record<string, string>> = {
+  views: "Maximize reach (views)",
+  engagement: "Maximize engagement",
+  balanced: "Balanced reach & engagement",
+  maximize_risk_adjusted_views: "Risk-adjusted reach (views)",
+  maximize_engagement: "Maximize engagement",
+  maximize_mock_views_per_rupee: "Reach per rupee (mock heuristic)",
+};
+
+/**
+ * Maps technical objective enums to manager-readable labels while preserving unknown enums safely.
+ */
+export function formatObjectiveLabel(objective: string | null | undefined): string {
+  if (!objective || objective.trim().length === 0) {
+    return "Unavailable";
+  }
+  const normalized = objective.trim().toLowerCase();
+  if (normalized in OBJECTIVE_LABELS) {
+    return OBJECTIVE_LABELS[normalized]!;
+  }
+  return normalized.replace(/_/g, " ");
+}
+
+/**
+ * Produces a concise creator alias for dense legend chips (e.g. "Creator A (Skincare...)" -> "Creator A")
+ * while keeping the full display_alias available for tooltips and aria-labels.
+ */
+export function formatShortAlias(displayAlias: string): string {
+  const trimmed = displayAlias.trim();
+  if (!trimmed) {
+    return "Creator";
+  }
+  const parenIndex = trimmed.indexOf(" (");
+  if (parenIndex > 0) {
+    return trimmed.slice(0, parenIndex);
+  }
+  return trimmed;
+}

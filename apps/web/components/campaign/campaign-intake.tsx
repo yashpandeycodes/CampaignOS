@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { HelpCircle } from "lucide-react";
+import { HelpCircle, RotateCcw } from "lucide-react";
 import { BackendStatus } from "@/components/campaign/backend-status";
 import { BriefComposer, type ComposerStatusNotice } from "@/components/campaign/brief-composer";
 import { ClarificationPanel } from "@/components/campaign/clarification-panel";
 import { ExamplePrompts, type ExamplePromptItem } from "@/components/campaign/example-prompts";
-import { PlanReady } from "@/components/campaign/plan-ready";
 import { SpecialistAgents } from "@/components/campaign/specialist-agents";
+import { CampaignWorkspace, DecisionContextPanel } from "@/components/workspace";
 import { AppShell, DecisionRegion, WorkspaceHeader } from "@/components/layout";
 import { Button, Dialog, Divider } from "@/components/ui";
 import {
@@ -15,6 +15,7 @@ import {
   type HealthStatus,
   type IntakeServices,
 } from "@/lib/hooks/use-campaign-intake";
+import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
 import type { CampaignPlanResponse } from "@/types/contracts";
 
 export interface CampaignIntakeProps {
@@ -91,6 +92,7 @@ export function CampaignIntake({
   });
 
   const [helpOpen, setHelpOpen] = useState(false);
+  const [contextCollapsed, setContextCollapsed] = useState(false);
 
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const questionRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
@@ -153,6 +155,7 @@ export function CampaignIntake({
   };
 
   const handleStartNewBrief = () => {
+    setContextCollapsed(false);
     intake.reset();
     window.requestAnimationFrame(() => {
       composerRef.current?.focus();
@@ -160,19 +163,70 @@ export function CampaignIntake({
   };
 
   const statusNotice = buildStatusNotice(intake.healthStatus, intake.healthError);
+  const hasDraftPlan =
+    Boolean(intake.plan) &&
+    (intake.plan?.status === "draft" || intake.plan?.status === "approved");
   const showClarification =
     Boolean(intake.plan) &&
     (intake.uiStatus === "needs_clarification" ||
       intake.uiStatus === "submitting_clarification" ||
       (intake.uiStatus === "error" && intake.errorState?.origin === "clarification"));
-  const showDraftReady = intake.uiStatus === "draft_ready" && Boolean(intake.plan);
+  const showWorkspace =
+    hasDraftPlan && intake.workspaceView === "plan" && !showClarification && Boolean(intake.plan);
+
+  const headerSubtitle = showWorkspace && intake.plan
+    ? `Campaign ${intake.plan.campaign_id} · ${intake.plan.status === "approved" ? "Approved plan" : "Draft workspace"}`
+    : undefined;
 
   return (
     <AppShell
       header={
         <WorkspaceHeader
           title="CampaignOS"
+          subtitle={headerSubtitle}
           brandMark={<CampaignLogoMark />}
+          navigation={
+            hasDraftPlan ? (
+              <nav
+                aria-label="Workspace views"
+                className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-border bg-subtle p-0.5"
+              >
+                <button
+                  type="button"
+                  aria-current={intake.workspaceView === "brief" ? "page" : undefined}
+                  onClick={() => {
+                    intake.switchToBrief();
+                    window.requestAnimationFrame(() => {
+                      composerRef.current?.focus();
+                    });
+                  }}
+                  className={cn(
+                    "cursor-pointer rounded-[var(--radius-sm)] px-3 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
+                    FOCUS_RING_CLASS,
+                    intake.workspaceView === "brief"
+                      ? "bg-surface text-foreground shadow-xs"
+                      : "text-secondary-text hover:text-foreground",
+                  )}
+                >
+                  Brief
+                </button>
+                <button
+                  type="button"
+                  aria-current={intake.workspaceView === "plan" ? "page" : undefined}
+                  onClick={intake.switchToPlan}
+                  className={cn(
+                    "cursor-pointer rounded-[var(--radius-sm)] px-3 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
+                    FOCUS_RING_CLASS,
+                    intake.workspaceView === "plan"
+                      ? "bg-surface text-foreground shadow-xs"
+                      : "text-secondary-text hover:text-foreground",
+                  )}
+                >
+                  Current plan
+                </button>
+              </nav>
+            ) : undefined
+          }
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <BackendStatus
@@ -181,37 +235,63 @@ export function CampaignIntake({
                 errorMessage={intake.healthError}
                 onRetry={intake.retryHealth}
               />
+              {hasDraftPlan ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  leadingIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={handleStartNewBrief}
+                >
+                  New campaign
+                </Button>
+              ) : null}
               <Button
                 variant="ghost"
                 size="sm"
                 leadingIcon={<HelpCircle className="h-4 w-4" aria-hidden="true" />}
                 onClick={() => setHelpOpen(true)}
               >
-                How it works
+                <span className={hasDraftPlan ? "hidden sm:inline" : undefined}>How it works</span>
               </Button>
             </div>
           }
         />
       }
-      contentClassName="max-w-3xl py-6 sm:py-9"
+      contextPanel={
+        showWorkspace && intake.plan ? (
+          <DecisionContextPanel
+            plan={intake.plan}
+            originalBrief={intake.brief}
+            collapsed={contextCollapsed}
+            onCollapsedChange={setContextCollapsed}
+          />
+        ) : undefined
+      }
+      contentClassName={showWorkspace ? "py-6 sm:py-8" : "max-w-3xl py-6 sm:py-9"}
     >
       <DecisionRegion className="space-y-6">
-        <div className="space-y-1.5">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-[28px] sm:leading-tight">
-            What are we planning today?
-          </h1>
-          <p className="text-sm leading-relaxed text-secondary-text sm:text-base">
-            Describe your campaign goal. We&apos;ll help you decide where your creator budget should
-            go.
-          </p>
-        </div>
+        {!showWorkspace ? (
+          <div className="space-y-1.5">
+            <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-[28px] sm:leading-tight">
+              What are we planning today?
+            </h1>
+            <p className="text-sm leading-relaxed text-secondary-text sm:text-base">
+              Describe your campaign goal. We&apos;ll help you decide where your creator budget
+              should go.
+            </p>
+          </div>
+        ) : null}
 
-        {showDraftReady && intake.plan ? (
-          <PlanReady
+        {showWorkspace && intake.plan ? (
+          <CampaignWorkspace
             plan={intake.plan}
             originalBrief={intake.brief}
             verifyStatus={intake.verifyStatus}
             verifyError={intake.verifyError}
+            creatorsById={intake.creatorsById}
+            contextCollapsed={contextCollapsed}
+            onExpandContext={() => setContextCollapsed(false)}
             onVerifyPlan={intake.verifySavedPlan}
             onEditBrief={handleEditBrief}
             onStartNewBrief={handleStartNewBrief}
@@ -268,10 +348,10 @@ export function CampaignIntake({
               disabled={intake.isSubmitting}
               onSelect={handleSelectExample}
             />
+
+            <SpecialistAgents />
           </>
         )}
-
-        <SpecialistAgents />
       </DecisionRegion>
 
       <Dialog

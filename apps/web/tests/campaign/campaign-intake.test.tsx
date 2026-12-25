@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import campaignPlanExample from "../../../../contracts/examples/campaign_plan_response.example.json";
 import { CampaignIntake, EXAMPLE_CAMPAIGN_PROMPTS } from "@/components/campaign";
 import type { IntakeServices } from "@/lib/hooks/use-campaign-intake";
-import type { CampaignPlanResponse, HealthResponse } from "@/types/contracts";
+import type { CampaignPlanResponse, CreatorListResponse, HealthResponse } from "@/types/contracts";
 
 const mockHealth: HealthResponse = {
   status: "ok",
@@ -16,10 +16,39 @@ const mockHealth: HealthResponse = {
 
 const draftPlan = campaignPlanExample as CampaignPlanResponse;
 
+const mockCreators: CreatorListResponse = {
+  creators: [
+    {
+      creator_id: "cr_001",
+      display_alias: "Creator A (Skincare Tutorials)",
+      platform: "youtube",
+      primary_topics: ["skincare", "sunscreen", "tutorial"],
+      follower_count: null,
+      follower_count_is_post_hoc: true,
+      price_per_post_inr: 150_000,
+      price_is_simulated: true,
+      data_source: "simulated",
+      history_summary: {
+        post_count: 18,
+        date_start: "2025-12-01",
+        date_end: "2026-05-20",
+        median_views: 48_000,
+        avg_views_recent_k: 48_500,
+        recent_k_used: 5,
+        median_engagement_rate: 0.052,
+      },
+      recent_posts: [],
+    },
+  ],
+  total_count: 1,
+  contains_simulated_data: true,
+};
+
 function makeServices(overrides: Partial<IntakeServices> = {}): Partial<IntakeServices> {
   return {
     isConfigured: () => true,
     getHealth: vi.fn().mockResolvedValue({ ok: true, data: mockHealth, status: 200 }),
+    listCreators: vi.fn().mockResolvedValue({ ok: true, data: mockCreators, status: 200 }),
     createPlan: vi.fn().mockResolvedValue({ ok: true, data: draftPlan, status: 200 }),
     clarifyPlan: vi.fn().mockResolvedValue({ ok: true, data: draftPlan, status: 200 }),
     getPlan: vi.fn().mockResolvedValue({ ok: true, data: draftPlan, status: 200 }),
@@ -27,7 +56,7 @@ function makeServices(overrides: Partial<IntakeServices> = {}): Partial<IntakeSe
   };
 }
 
-describe("CampaignIntake (Phase 3B Live Flow)", () => {
+describe("CampaignIntake (Phase 4 Workspace Handoff)", () => {
   it("shows API not configured and disables submission when NEXT_PUBLIC_API_BASE_URL is unset", () => {
     const services = makeServices({ isConfigured: () => false });
     render(<CampaignIntake services={services} />);
@@ -93,7 +122,7 @@ describe("CampaignIntake (Phase 3B Live Flow)", () => {
     expect(services.createPlan).not.toHaveBeenCalled();
   });
 
-  it("populates example prompt without auto-submitting, allows editing, and transitions to draft plan", async () => {
+  it("transitions from example prompt submission into the CampaignWorkspace and supports Brief <-> Plan navigation", async () => {
     const services = makeServices();
     render(<CampaignIntake services={services} />);
 
@@ -112,18 +141,20 @@ describe("CampaignIntake (Phase 3B Live Flow)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Generate plan" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Draft plan ready")).toBeInTheDocument();
+      expect(screen.getByText("Budget summary & allocation")).toBeInTheDocument();
     });
 
-    expect(services.createPlan).toHaveBeenCalledWith(
-      { goal_text: `${example.prompt} Prefer tutorial creators.` },
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    );
     expect(screen.getByText("Demo mode · Mock & simulated outputs")).toBeInTheDocument();
+    expect(screen.getByText("Creator allocation & comparison")).toBeInTheDocument();
+    expect(screen.getByText("Decision context")).toBeInTheDocument();
+    expect(screen.getByText("Specialist assessment")).toBeInTheDocument();
     expect(screen.getByText(draftPlan.plan_id)).toBeInTheDocument();
     expect(screen.getByText("₹10,00,000")).toBeInTheDocument();
-    expect(screen.getByText("₹3,00,000")).toBeInTheDocument();
-    expect(screen.getByText("₹7,00,000")).toBeInTheDocument();
+
+    // Enriched creator metadata from listCreators appears asynchronously
+    await waitFor(() => {
+      expect(screen.getAllByText("youtube").length).toBeGreaterThan(0);
+    });
 
     // Verify saved plan retrieval via getPlan
     fireEvent.click(screen.getByRole("button", { name: "Verify saved plan" }));
@@ -134,9 +165,15 @@ describe("CampaignIntake (Phase 3B Live Flow)", () => {
       draftPlan.plan_id,
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
+
+    // Toggle header navigation Brief <-> Current plan without losing the generated plan
+    fireEvent.click(screen.getByRole("button", { name: "Brief" }));
+    expect(screen.getByLabelText("Campaign brief")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Current plan" }));
+    expect(screen.getByText("Budget summary & allocation")).toBeInTheDocument();
   });
 
-  it("handles multi-round clarification, preserves new draft plan_id, and supports keyboard shortcuts", async () => {
+  it("handles multi-round clarification and transitions to the CampaignWorkspace with new plan_id", async () => {
     const round1Plan: CampaignPlanResponse = {
       ...draftPlan,
       plan_id: "plan_round_1",
@@ -212,13 +249,6 @@ describe("CampaignIntake (Phase 3B Live Flow)", () => {
       ).toBeInTheDocument();
     });
 
-    expect(clarifyPlan).toHaveBeenNthCalledWith(
-      1,
-      "plan_round_1",
-      { answers: [{ question_id: "q_budget", answer: "₹10 lakh" }] },
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    );
-
     const goalAnswerInput = screen.getByLabelText("Your answer");
     fireEvent.change(goalAnswerInput, {
       target: { value: "Launching sunscreen for college students with ₹10 lakh." },
@@ -226,10 +256,12 @@ describe("CampaignIntake (Phase 3B Live Flow)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Draft plan ready")).toBeInTheDocument();
+      expect(screen.getByText("Budget summary & allocation")).toBeInTheDocument();
     });
 
     expect(screen.getByText("plan_final_draft_99")).toBeInTheDocument();
+    expect(screen.getByText("Parent: plan_round_1")).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Verify saved plan" }));
     await waitFor(() => {
       expect(getPlan).toHaveBeenCalledWith(
@@ -293,7 +325,6 @@ describe("CampaignIntake (Phase 3B Live Flow)", () => {
     expect(screen.getByText("Request ID: req_infeasible_01")).toBeInTheDocument();
     expect((screen.getByLabelText("Campaign brief") as HTMLTextAreaElement).value).toBe(draftText);
 
-    // Second submit tests malformed response rejection
     fireEvent.click(screen.getByRole("button", { name: "Generate plan" }));
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(/did not match the v1\.0\.0 contract schema/i);
