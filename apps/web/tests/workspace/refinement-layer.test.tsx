@@ -113,6 +113,7 @@ function makeServices(overrides?: Partial<IntakeServices>): IntakeServices {
     clarifyPlan: vi.fn(),
     getPlan: vi.fn().mockResolvedValue({ ok: true, data: originalDraft, status: 200 }),
     refinePlan: vi.fn().mockResolvedValue({ ok: true, data: buildRevisedPlan(), status: 200 }),
+    approvePlan: vi.fn().mockResolvedValue({ ok: true, data: originalDraft, status: 200 }),
     ...overrides,
   };
 }

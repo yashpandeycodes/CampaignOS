@@ -1,6 +1,13 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, FileCheck2, PanelRightOpen } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileCheck2,
+  GitCompareArrows,
+  PanelRightOpen,
+  ShieldCheck,
+} from "lucide-react";
 import {
   Alert,
   Badge,
@@ -11,7 +18,7 @@ import {
   PanelDescription,
   PanelHeader,
 } from "@/components/ui";
-import { formatIsoDate, formatObjectiveLabel } from "@/lib/formatters";
+import { formatIsoDate, formatIsoDateTime, formatObjectiveLabel } from "@/lib/formatters";
 import type { DraftVerificationStatus } from "@/lib/hooks/use-campaign-intake";
 import type { CampaignPlanResponse } from "@/types/contracts";
 
@@ -23,6 +30,12 @@ export interface DecisionOverviewProps {
   contextCollapsed?: boolean;
   onExpandContext?: () => void;
   onVerifyPlan: () => void;
+  comparableCount?: number;
+  onEnterCompareMode?: () => void;
+  canApprovePlan?: boolean;
+  approveDisabled?: boolean;
+  onOpenApproveDialog?: () => void;
+  isMutating?: boolean;
 }
 
 export function DecisionOverview({
@@ -33,6 +46,12 @@ export function DecisionOverview({
   contextCollapsed = false,
   onExpandContext,
   onVerifyPlan,
+  comparableCount = 0,
+  onEnterCompareMode,
+  canApprovePlan = false,
+  approveDisabled = false,
+  onOpenApproveDialog,
+  isMutating = false,
 }: DecisionOverviewProps) {
   const { interpreted_goal: interpretedGoal, plan_explanation: explanation } = plan;
 
@@ -44,6 +63,11 @@ export function DecisionOverview({
             <Badge variant={plan.status === "approved" ? "positive" : "neutral"} dot>
               {plan.status === "approved" ? "Approved plan" : "Draft plan"}
             </Badge>
+            {plan.status === "approved" && plan.approved_at ? (
+              <span className="text-xs font-medium text-positive-text">
+                Approved {formatIsoDateTime(plan.approved_at)}
+              </span>
+            ) : null}
             <span className="rounded-[var(--radius-sm)] border border-border bg-subtle px-2 py-0.5 font-mono text-xs text-secondary-text">
               {plan.plan_id}
             </span>
@@ -69,6 +93,18 @@ export function DecisionOverview({
                 Show decision context
               </Button>
             ) : null}
+            {comparableCount >= 2 && onEnterCompareMode ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isMutating}
+                onClick={onEnterCompareMode}
+                leadingIcon={<GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                Compare versions
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -79,6 +115,18 @@ export function DecisionOverview({
             >
               {verifyStatus === "verified" ? "Re-verify saved plan" : "Verify saved plan"}
             </Button>
+            {canApprovePlan && onOpenApproveDialog ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={isMutating || approveDisabled}
+                onClick={onOpenApproveDialog}
+                leadingIcon={<ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                Approve plan
+              </Button>
+            ) : null}
           </div>
         </div>
 

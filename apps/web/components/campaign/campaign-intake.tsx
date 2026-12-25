@@ -301,7 +301,11 @@ export function CampaignIntake({
               revisions: intake.revisions,
               activeRevisionIndex: intake.activeRevisionIndex,
               isViewingHistoricalRevision: intake.isViewingHistoricalRevision,
+              intermediateParentMap: intake.intermediateParentMap,
+              compareMode: intake.compareMode,
               onSelectRevisionIndex: intake.selectRevisionIndex,
+              onToggleCompareMode: intake.toggleCompareMode,
+              onSetCompareMode: intake.setCompareMode,
               instruction: intake.refinementInstruction,
               onInstructionChange: intake.updateRefinementInstruction,
               onPopulateSuggestion: intake.populateRefinementSuggestion,
@@ -323,6 +327,15 @@ export function CampaignIntake({
               onSubmitClarification: intake.submitRefinementClarification,
               onDismissClarification: intake.dismissRefinementClarification,
               activities: intake.refinementActivities,
+            }}
+            approval={{
+              isApproving: intake.isApproving,
+              isCheckingStatus: intake.isCheckingApprovalStatus,
+              approvalError: intake.approvalError,
+              integrationAvailable: intake.isBackendAvailable,
+              onConfirmApprove: intake.approveCurrentPlan,
+              onCheckSavedStatus: intake.checkApprovalStatus,
+              onClearApprovalError: intake.clearApprovalError,
             }}
           />
         ) : showClarification && intake.plan ? (

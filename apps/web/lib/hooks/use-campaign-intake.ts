@@ -5,6 +5,7 @@ import { isApiConfigured } from "@/lib/env";
 import { listCreators as defaultListCreators, type ListCreatorsFilters } from "@/lib/services/creator-service";
 import { getHealth as defaultGetHealth } from "@/lib/services/health-service";
 import {
+  approvePlan as defaultApprovePlan,
   clarifyPlan as defaultClarifyPlan,
   createPlan as defaultCreatePlan,
   getPlan as defaultGetPlan,
@@ -19,6 +20,7 @@ import {
   type CreatorListResponse,
   type CreatorProfile,
   type HealthResponse,
+  type PlanApproveRequest,
   type PlanClarifyRequest,
   type PlanRefineRequest,
 } from "@/types/contracts";
@@ -64,6 +66,11 @@ export interface IntakeServices {
     payload: PlanRefineRequest,
     options?: Omit<ApiRequestOptions, "method" | "body">,
   ) => Promise<ApiResult<CampaignPlanResponse>>;
+  approvePlan: (
+    planId: string,
+    payload?: PlanApproveRequest,
+    options?: Omit<ApiRequestOptions, "method" | "body">,
+  ) => Promise<ApiResult<CampaignPlanResponse>>;
   isConfigured: () => boolean;
 }
 
@@ -74,6 +81,7 @@ const DEFAULT_SERVICES: IntakeServices = {
   clarifyPlan: (planId, payload, options) => defaultClarifyPlan(planId, payload, options),
   getPlan: (planId, options) => defaultGetPlan(planId, options),
   refinePlan: (planId, payload, options) => defaultRefinePlan(planId, payload, options),
+  approvePlan: (planId, payload, options) => defaultApprovePlan(planId, payload, options),
   isConfigured: () => isApiConfigured(),
 };
 
@@ -98,6 +106,12 @@ export interface RefinementActivityItem {
 export interface RefinementErrorState {
   message: string;
   requestId?: string;
+}
+
+export interface ApprovalErrorState {
+  message: string;
+  requestId?: string;
+  isUncertain?: boolean;
 }
 
 export interface IntakeErrorState {
@@ -187,7 +201,32 @@ export function formatApiErrorForUser(error: ApiError): { message: string; reque
       return {
         message: "The request was cancelled.",
       };
+    default:
+      return {
+        message: error.message || "An unexpected error occurred.",
+        requestId: error.requestId,
+      };
   }
+}
+
+function isUncertainTransportError(error: ApiError): boolean {
+  if (
+    error.code === "TIMEOUT" ||
+    error.code === "NETWORK_ERROR" ||
+    error.code === "PARSE_ERROR" ||
+    error.code === "SCHEMA_VALIDATION_ERROR"
+  ) {
+    return true;
+  }
+  if (
+    error.code === "HTTP_ERROR" &&
+    error.status !== undefined &&
+    error.status !== null &&
+    error.status >= 500
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function buildClarifyPayload(
@@ -338,6 +377,13 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     useState<RefinementErrorState | null>(null);
   const [refinementActivities, setRefinementActivities] = useState<RefinementActivityItem[]>([]);
 
+  // Phase 8 comparison & approval state
+  const [intermediateParentMap, setIntermediateParentMap] = useState<Record<string, string>>({});
+  const [compareMode, setCompareMode] = useState(false);
+  const [isApproving, setIsApproving] = useState(false);
+  const [isCheckingApprovalStatus, setIsCheckingApprovalStatus] = useState(false);
+  const [approvalError, setApprovalError] = useState<ApprovalErrorState | null>(null);
+
   const [verifyStatus, setVerifyStatus] = useState<DraftVerificationStatus>("idle");
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [workspaceView, setWorkspaceView] = useState<"brief" | "plan">(() =>
@@ -346,6 +392,12 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
       : "brief",
   );
   const [creatorsById, setCreatorsById] = useState<Record<string, CreatorProfile>>({});
+
+  const revisionsRef = useRef<CampaignPlanResponse[]>(revisions);
+
+  useEffect(() => {
+    revisionsRef.current = revisions;
+  }, [revisions]);
 
   const healthSeqRef = useRef(0);
   const healthAbortRef = useRef<AbortController | null>(null);
@@ -357,6 +409,10 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
   const refineSeqRef = useRef(0);
   const refineAbortRef = useRef<AbortController | null>(null);
   const refineInFlightRef = useRef(false);
+
+  const approveSeqRef = useRef(0);
+  const approveAbortRef = useRef<AbortController | null>(null);
+  const approveInFlightRef = useRef(false);
 
   const verifySeqRef = useRef(0);
   const verifyAbortRef = useRef<AbortController | null>(null);
@@ -509,14 +565,17 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
       healthSeqRef.current += 1;
       planSeqRef.current += 1;
       refineSeqRef.current += 1;
+      approveSeqRef.current += 1;
       verifySeqRef.current += 1;
       healthAbortRef.current?.abort();
       planAbortRef.current?.abort();
       refineAbortRef.current?.abort();
+      approveAbortRef.current?.abort();
       verifyAbortRef.current?.abort();
       creatorsAbortRef.current?.abort();
       inFlightRef.current = false;
       refineInFlightRef.current = false;
+      approveInFlightRef.current = false;
     };
   }, [
     fetchHealthOutcome,
@@ -584,7 +643,13 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
       setPlan(responsePlan);
       setRevisions([responsePlan]);
+      revisionsRef.current = [responsePlan];
       setActiveRevisionIndex(0);
+      setIntermediateParentMap({});
+      setCompareMode(false);
+      setIsApproving(false);
+      setIsCheckingApprovalStatus(false);
+      setApprovalError(null);
       setRefinementInstruction("");
       setStagedConstraints(EMPTY_STAGED_CONSTRAINTS);
       setRefinementValidationError(null);
@@ -865,12 +930,22 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
       }
       verifySeqRef.current += 1;
       verifyAbortRef.current?.abort();
+      setCompareMode(false);
       setActiveRevisionIndex(index);
       setVerifyStatus("idle");
       setVerifyError(null);
+      setApprovalError(null);
     },
     [revisions.length],
   );
+
+  const toggleCompareMode = useCallback(() => {
+    setCompareMode((prev) => !prev);
+  }, []);
+
+  const clearApprovalError = useCallback(() => {
+    setApprovalError(null);
+  }, []);
 
   const dismissRefinementClarification = useCallback(() => {
     setRefinementClarification(null);
@@ -895,7 +970,7 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
   const latestRevision = revisions.length > 0 ? revisions[revisions.length - 1]! : plan;
 
   const submitRefinement = useCallback(async () => {
-    if (refineInFlightRef.current || !latestRevision) {
+    if (refineInFlightRef.current || approveInFlightRef.current || inFlightRef.current || !latestRevision) {
       return;
     }
     if (latestRevision.status !== "draft") {
@@ -931,11 +1006,16 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
     refineInFlightRef.current = true;
     refineAbortRef.current?.abort();
+    verifySeqRef.current += 1;
+    verifyAbortRef.current?.abort();
     const controller = new AbortController();
     refineAbortRef.current = controller;
     const seq = ++refineSeqRef.current;
 
     setIsRefining(true);
+    setVerifyStatus("idle");
+    setVerifyError(null);
+    setApprovalError(null);
     setRefinementValidationError(null);
     setRefinementError(null);
 
@@ -1008,6 +1088,10 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
           });
           return;
         }
+        setIntermediateParentMap((prev) => ({
+          ...prev,
+          [revised.plan_id]: revised.parent_plan_id ?? sourcePlanId,
+        }));
         setRefinementClarification(revised);
         setRefinementClarifyAnswers({});
         setRefinementClarifyValidationErrors({});
@@ -1038,10 +1122,15 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
         return;
       }
 
-      const nextRevisions = [...(revisions.length > 0 ? revisions : [latestRevision]), revised];
+      const baseRevisions =
+        revisionsRef.current.length > 0 ? revisionsRef.current : [latestRevision];
+      const nextRevisions = [...baseRevisions, revised];
+      revisionsRef.current = nextRevisions;
       setPlan(revised);
       setRevisions(nextRevisions);
       setActiveRevisionIndex(nextRevisions.length - 1);
+      setCompareMode(false);
+      setApprovalError(null);
       setRefinementInstruction("");
       setStagedConstraints(EMPTY_STAGED_CONSTRAINTS);
       setRefinementClarification(null);
@@ -1078,10 +1167,10 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
         setIsRefining(false);
       }
     }
-  }, [healthStatus, latestRevision, refinementInstruction, revisions, stagedConstraints]);
+  }, [healthStatus, latestRevision, refinementInstruction, stagedConstraints]);
 
   const submitRefinementClarification = useCallback(async () => {
-    if (refineInFlightRef.current || !refinementClarification) {
+    if (refineInFlightRef.current || approveInFlightRef.current || inFlightRef.current || !refinementClarification) {
       return;
     }
 
@@ -1105,11 +1194,16 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
     refineInFlightRef.current = true;
     refineAbortRef.current?.abort();
+    verifySeqRef.current += 1;
+    verifyAbortRef.current?.abort();
     const controller = new AbortController();
     refineAbortRef.current = controller;
     const seq = ++refineSeqRef.current;
 
     setIsSubmittingRefinementClarification(true);
+    setVerifyStatus("idle");
+    setVerifyError(null);
+    setApprovalError(null);
     setRefinementClarifyValidationErrors({});
     setRefinementClarifyError(null);
 
@@ -1146,15 +1240,22 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
           });
           return;
         }
+        setIntermediateParentMap((prev) => ({
+          ...prev,
+          [nextPlan.plan_id]: nextPlan.parent_plan_id ?? clarifyPlanId,
+        }));
         setRefinementClarification(nextPlan);
         setRefinementClarifyAnswers({});
         return;
       }
 
-      const nextRevisions = [...revisions, nextPlan];
+      const nextRevisions = [...revisionsRef.current, nextPlan];
+      revisionsRef.current = nextRevisions;
       setPlan(nextPlan);
       setRevisions(nextRevisions);
       setActiveRevisionIndex(nextRevisions.length - 1);
+      setCompareMode(false);
+      setApprovalError(null);
       setRefinementClarification(null);
       setRefinementClarifyAnswers({});
       setRefinementClarifyValidationErrors({});
@@ -1189,7 +1290,244 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
         setIsSubmittingRefinementClarification(false);
       }
     }
-  }, [healthStatus, refinementClarification, refinementClarifyAnswers, revisions]);
+  }, [healthStatus, refinementClarification, refinementClarifyAnswers]);
+
+  // --- Phase 8 Plan Approval Controls ---
+
+  const applyApprovedPlanUpdate = useCallback((approvedPlan: CampaignPlanResponse) => {
+    const updatedRevisions =
+      revisionsRef.current.length > 0
+        ? revisionsRef.current.map((rev) =>
+            rev.plan_id === approvedPlan.plan_id ? approvedPlan : rev,
+          )
+        : [approvedPlan];
+    revisionsRef.current = updatedRevisions;
+    setRevisions(updatedRevisions);
+    setPlan(approvedPlan);
+    setActiveRevisionIndex(updatedRevisions.length - 1);
+    setCompareMode(false);
+    setApprovalError(null);
+    setRefinementInstruction("");
+    setStagedConstraints(EMPTY_STAGED_CONSTRAINTS);
+    setRefinementValidationError(null);
+    setRefinementError(null);
+    setRefinementClarification(null);
+    setRefinementClarifyAnswers({});
+    setRefinementClarifyValidationErrors({});
+    setRefinementClarifyError(null);
+    setVerifyStatus("idle");
+    setVerifyError(null);
+  }, []);
+
+  const approveCurrentPlan = useCallback(
+    async (expectedPlanId?: string): Promise<boolean> => {
+      if (approveInFlightRef.current || refineInFlightRef.current || inFlightRef.current) {
+        return false;
+      }
+
+      const targetPlan =
+        revisionsRef.current.length > 0
+          ? revisionsRef.current[revisionsRef.current.length - 1]!
+          : plan;
+
+      if (!targetPlan) {
+        return false;
+      }
+
+      if (expectedPlanId && targetPlan.plan_id !== expectedPlanId) {
+        setApprovalError({
+          message:
+            "The active plan changed before approval was confirmed. Review the latest draft and try again.",
+        });
+        return false;
+      }
+
+      if (targetPlan.status !== "draft") {
+        setApprovalError({
+          message:
+            targetPlan.status === "approved"
+              ? "This campaign plan is already approved."
+              : "Only draft campaign plans can be approved.",
+          isUncertain: targetPlan.status === "approved",
+        });
+        return false;
+      }
+
+      if (!targetPlan.allocation || targetPlan.allocation.optimizer_status === "infeasible") {
+        setApprovalError({
+          message: targetPlan.allocation
+            ? "Infeasible campaign plans cannot be approved."
+            : "Campaign plans without an allocation cannot be approved.",
+        });
+        return false;
+      }
+
+      if (healthStatus !== "available") {
+        setApprovalError({
+          message: "Backend is currently unavailable. Check connection before approving.",
+        });
+        return false;
+      }
+
+      approveInFlightRef.current = true;
+      approveAbortRef.current?.abort();
+      verifySeqRef.current += 1;
+      verifyAbortRef.current?.abort();
+      const controller = new AbortController();
+      approveAbortRef.current = controller;
+      const seq = ++approveSeqRef.current;
+
+      setIsApproving(true);
+      setApprovalError(null);
+      setVerifyStatus("idle");
+      setVerifyError(null);
+
+      try {
+        const result = await servicesRef.current.approvePlan(
+          targetPlan.plan_id,
+          {},
+          { signal: controller.signal },
+        );
+
+        if (seq !== approveSeqRef.current || controller.signal.aborted) {
+          return false;
+        }
+
+        if (!result.ok) {
+          if (result.error.code === "ABORTED") {
+            return false;
+          }
+          const formatted = formatApiErrorForUser(result.error);
+          if (
+            result.error.code === "HTTP_ERROR" &&
+            result.error.backendCode === "INVALID_STATE"
+          ) {
+            setApprovalError({
+              message:
+                "The plan state changed on the server. Check saved status before retrying.",
+              requestId: formatted.requestId,
+              isUncertain: true,
+            });
+            return false;
+          }
+          if (isUncertainTransportError(result.error)) {
+            setApprovalError({
+              message: `Could not confirm whether approval finished (${formatted.message}). Check saved status before retrying.`,
+              requestId: formatted.requestId,
+              isUncertain: true,
+            });
+            return false;
+          }
+          setApprovalError({ ...formatted, isUncertain: false });
+          return false;
+        }
+
+        const approvedPlan = result.data;
+        if (
+          approvedPlan.plan_id !== targetPlan.plan_id ||
+          approvedPlan.campaign_id !== targetPlan.campaign_id
+        ) {
+          setApprovalError({
+            message:
+              "The backend returned an unexpected plan record during approval. Check saved status to verify.",
+            isUncertain: true,
+          });
+          return false;
+        }
+
+        applyApprovedPlanUpdate(approvedPlan);
+        return true;
+      } catch {
+        if (seq !== approveSeqRef.current || controller.signal.aborted) {
+          return false;
+        }
+        setApprovalError({
+          message:
+            "Unable to confirm whether approval completed. Check saved status before retrying.",
+          isUncertain: true,
+        });
+        return false;
+      } finally {
+        if (seq === approveSeqRef.current) {
+          approveInFlightRef.current = false;
+          setIsApproving(false);
+        }
+      }
+    },
+    [applyApprovedPlanUpdate, healthStatus, plan],
+  );
+
+  const checkApprovalStatus = useCallback(
+    async (planId: string): Promise<boolean> => {
+      if (approveInFlightRef.current || refineInFlightRef.current || inFlightRef.current) {
+        return false;
+      }
+
+      approveInFlightRef.current = true;
+      approveAbortRef.current?.abort();
+      verifySeqRef.current += 1;
+      verifyAbortRef.current?.abort();
+      const controller = new AbortController();
+      approveAbortRef.current = controller;
+      const seq = ++approveSeqRef.current;
+
+      setIsCheckingApprovalStatus(true);
+
+      try {
+        const result = await servicesRef.current.getPlan(planId, {
+          signal: controller.signal,
+        });
+
+        if (seq !== approveSeqRef.current || controller.signal.aborted) {
+          return false;
+        }
+
+        if (!result.ok) {
+          if (result.error.code === "ABORTED") {
+            return false;
+          }
+          const formatted = formatApiErrorForUser(result.error);
+          setApprovalError({
+            ...formatted,
+            isUncertain: isUncertainTransportError(result.error),
+          });
+          return false;
+        }
+
+        if (result.data.status === "approved") {
+          applyApprovedPlanUpdate(result.data);
+          return true;
+        }
+
+        const synced = revisionsRef.current.map((rev) =>
+          rev.plan_id === result.data.plan_id ? result.data : rev,
+        );
+        revisionsRef.current = synced;
+        setRevisions(synced);
+        setPlan((prev) => (prev?.plan_id === result.data.plan_id ? result.data : prev));
+        setApprovalError({
+          message: `Saved plan ${result.data.plan_id} is currently in '${result.data.status}' status and is not approved yet.`,
+          isUncertain: false,
+        });
+        return false;
+      } catch {
+        if (seq !== approveSeqRef.current || controller.signal.aborted) {
+          return false;
+        }
+        setApprovalError({
+          message: "Unable to check saved plan status right now. Please retry.",
+          isUncertain: true,
+        });
+        return false;
+      } finally {
+        if (seq === approveSeqRef.current) {
+          approveInFlightRef.current = false;
+          setIsCheckingApprovalStatus(false);
+        }
+      }
+    },
+    [applyApprovedPlanUpdate],
+  );
 
   const switchToBrief = useCallback(() => {
     setWorkspaceView("brief");
@@ -1205,14 +1543,21 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
   const editBrief = useCallback(() => {
     planSeqRef.current += 1;
     refineSeqRef.current += 1;
+    approveSeqRef.current += 1;
     verifySeqRef.current += 1;
     planAbortRef.current?.abort();
     refineAbortRef.current?.abort();
+    approveAbortRef.current?.abort();
     verifyAbortRef.current?.abort();
     inFlightRef.current = false;
     refineInFlightRef.current = false;
+    approveInFlightRef.current = false;
     setIsRefining(false);
     setIsSubmittingRefinementClarification(false);
+    setIsApproving(false);
+    setIsCheckingApprovalStatus(false);
+    setApprovalError(null);
+    setCompareMode(false);
     setAnswerValidationErrors({});
     setErrorState(null);
     setVerifyStatus("idle");
@@ -1224,6 +1569,7 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     }
 
     setPlan(null);
+    revisionsRef.current = [];
     setRevisions([]);
     setActiveRevisionIndex(0);
     setAnswers({});
@@ -1234,18 +1580,27 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
   const reset = useCallback(() => {
     planSeqRef.current += 1;
     refineSeqRef.current += 1;
+    approveSeqRef.current += 1;
     verifySeqRef.current += 1;
     planAbortRef.current?.abort();
     refineAbortRef.current?.abort();
+    approveAbortRef.current?.abort();
     verifyAbortRef.current?.abort();
     inFlightRef.current = false;
     refineInFlightRef.current = false;
+    approveInFlightRef.current = false;
     setBrief("");
     setSelectedExampleId(null);
     setBriefValidationError(null);
     setPlan(null);
+    revisionsRef.current = [];
     setRevisions([]);
     setActiveRevisionIndex(0);
+    setIntermediateParentMap({});
+    setCompareMode(false);
+    setIsApproving(false);
+    setIsCheckingApprovalStatus(false);
+    setApprovalError(null);
     setAnswers({});
     setAnswerValidationErrors({});
     setErrorState(null);
@@ -1284,6 +1639,11 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     revisions,
     activeRevisionIndex,
     isViewingHistoricalRevision,
+    intermediateParentMap,
+    compareMode,
+    isApproving,
+    isCheckingApprovalStatus,
+    approvalError,
     creatorsById,
     answers,
     briefValidationError,
@@ -1325,5 +1685,10 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     dismissRefinementClarification,
     updateRefinementClarifyAnswer,
     submitRefinementClarification,
+    setCompareMode,
+    toggleCompareMode,
+    clearApprovalError,
+    approveCurrentPlan,
+    checkApprovalStatus,
   };
 }

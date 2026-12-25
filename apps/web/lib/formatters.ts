@@ -239,6 +239,84 @@ export function formatObjectiveLabel(objective: string | null | undefined): stri
 }
 
 /**
+ * Formats ISO-8601 datetime strings deterministically in UTC with time (e.g. for `approved_at`).
+ * Returns "Unavailable" when null/empty/invalid; never fabricates timestamps.
+ */
+export function formatIsoDateTime(
+  isoString: string | null | undefined,
+  locale = "en-IN",
+  fallback = "Unavailable",
+): string {
+  if (!isoString || isoString.trim().length === 0) {
+    return fallback;
+  }
+  const timestamp = Date.parse(isoString);
+  if (Number.isNaN(timestamp)) {
+    return fallback;
+  }
+  const datePart = new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    timeZone: "UTC",
+  }).format(new Date(timestamp));
+  const timePart = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "UTC",
+  }).format(new Date(timestamp));
+  return `${datePart}, ${timePart} UTC`;
+}
+
+/**
+ * Formats signed integer INR differences (e.g. -₹4,00,000, +₹1,00,000, ₹0).
+ */
+export function formatSignedInrDelta(delta: number): string {
+  if (!Number.isFinite(delta) || !Number.isInteger(delta)) {
+    return "—";
+  }
+  if (delta === 0) {
+    return formatInr(0);
+  }
+  const sign = delta > 0 ? "+" : "-";
+  return `${sign}${inrFormatter.format(Math.abs(delta))}`;
+}
+
+/**
+ * Formats signed integer view differences (e.g. -1,40,000 views, +25,000 views, 0 views).
+ */
+export function formatSignedViewsDelta(delta: number): string {
+  if (!Number.isFinite(delta)) {
+    return "Unavailable";
+  }
+  const rounded = Math.round(delta);
+  if (rounded === 0) {
+    return "0 views";
+  }
+  const sign = rounded > 0 ? "+" : "-";
+  return `${sign}${integerFormatter.format(Math.abs(rounded))} views`;
+}
+
+/**
+ * Formats nullable percentage-point deltas safely (never renders NaN or Infinity).
+ */
+export function formatSignedPercentDelta(
+  pct: number | null | undefined,
+  decimals = 1,
+  fallback = "Unavailable",
+): string {
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) {
+    return fallback;
+  }
+  if (pct === 0) {
+    return "0.0%";
+  }
+  const sign = pct > 0 ? "+" : "";
+  return `${sign}${pct.toFixed(decimals)}%`;
+}
+
+/**
  * Produces a concise creator alias for dense legend chips (e.g. "Creator A (Skincare...)" -> "Creator A")
  * while keeping the full display_alias available for tooltips and aria-labels.
  */

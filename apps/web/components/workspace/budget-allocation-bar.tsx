@@ -2,17 +2,9 @@
 
 import { useMemo } from "react";
 import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
+import { getCreatorColorClass } from "@/lib/creator-colors";
 import { formatInr, formatPercent, formatShortAlias } from "@/lib/formatters";
 import type { AllocationItem } from "@/types/contracts";
-
-const SEGMENT_COLORS = [
-  "bg-[#635BDB]",
-  "bg-[#16866A]",
-  "bg-[#2563EB]",
-  "bg-[#B7791F]",
-  "bg-[#4E46C6]",
-  "bg-[#0F6E56]",
-] as const;
 
 export interface BudgetAllocationBarProps {
   budgetInr: number;
@@ -51,7 +43,7 @@ export function BudgetAllocationBar({
       };
     }
 
-    const rawSegments: BarSegment[] = allocations.map((item, idx) => {
+    const rawSegments: BarSegment[] = allocations.map((item) => {
       const derivedPct =
         Number.isFinite(item.total_cost_inr) && item.total_cost_inr >= 0
           ? (item.total_cost_inr / budgetInr) * 100
@@ -64,7 +56,7 @@ export function BudgetAllocationBar({
         total_cost_inr: item.total_cost_inr,
         share_pct: clampedShare,
         width_pct: clampedShare,
-        colorClass: SEGMENT_COLORS[idx % SEGMENT_COLORS.length]!,
+        colorClass: getCreatorColorClass(item.creator_id),
       };
     });
 
