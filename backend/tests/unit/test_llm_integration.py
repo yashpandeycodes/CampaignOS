@@ -136,6 +136,38 @@ def test_timeout_and_provider_failure_with_fallback_toggle() -> None:
     assert with_fb.last_fallback_warning is not None
 
 
+def test_grounded_llm_client_recovers_provider_state_after_fallback() -> None:
+    calls = {"n": 0}
+
+    def flaky_parser(text: str, b: int | None):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise TimeoutError("transient timeout")
+        return {
+            "summary": text,
+            "inferred_topics": ["sunscreen"],
+            "objective": "views",
+            "inferred_budget_inr": b or 500_000,
+        }
+
+    client = GroundedLLMClient(
+        goal_parser=flaky_parser,
+        allow_mock_fallback=True,
+        provider_name="gemini:gemini-3.1-flash-lite",
+        is_mock=False,
+    )
+    first = client.parse_goal("Sunscreen launch", 500_000)
+    assert first.is_mock is True
+    assert client.provider_name == "mock_stub_fallback"
+    assert client.last_fallback_warning is not None
+
+    second = client.parse_goal("Sunscreen launch", 500_000)
+    assert second.is_mock is False
+    assert client.is_mock is False
+    assert client.provider_name == "gemini:gemini-3.1-flash-lite"
+    assert client.last_fallback_warning is None
+
+
 def test_explain_plan_uses_member4_grounded_explainer_and_never_alters_numbers() -> None:
     client = GroundedLLMClient()
     goal = InterpretedGoal(
