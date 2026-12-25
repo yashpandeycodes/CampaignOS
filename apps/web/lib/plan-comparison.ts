@@ -1,3 +1,4 @@
+import { isFallbackIdentifier } from "@/lib/provenance";
 import {
   buildSpecialistAssessmentViewModel,
   SPECIALIST_AGENTS,
@@ -229,6 +230,11 @@ function buildCompatibilityWarnings(
       `ML mode changed (${baseline.metadata.ml_is_mock ? "mock" : "trained"} → ${revised.metadata.ml_is_mock ? "mock" : "trained"}).`,
     );
   }
+  if (baseline.metadata.llm_is_mock !== revised.metadata.llm_is_mock) {
+    warnings.push(
+      `LLM mode changed (${baseline.metadata.llm_is_mock ? "mock" : "live"} → ${revised.metadata.llm_is_mock ? "mock" : "live"}).`,
+    );
+  }
   if (
     baseline.metadata.data_contains_simulated_fields !==
     revised.metadata.data_contains_simulated_fields
@@ -244,6 +250,23 @@ function buildCompatibilityWarnings(
     warnings.push(
       `LLM provider changed (${baseline.metadata.llm_provider} → ${revised.metadata.llm_provider}).`,
     );
+  }
+  const baselineHasFallback =
+    (baseline.metadata.ml_is_mock && isFallbackIdentifier(baseline.metadata.ml_model_name)) ||
+    (baseline.metadata.llm_is_mock && isFallbackIdentifier(baseline.metadata.llm_provider));
+  const revisedHasFallback =
+    (revised.metadata.ml_is_mock && isFallbackIdentifier(revised.metadata.ml_model_name)) ||
+    (revised.metadata.llm_is_mock && isFallbackIdentifier(revised.metadata.llm_provider));
+  if (revisedHasFallback && !baselineHasFallback) {
+    warnings.push(
+      "Revised plan includes a live-provider mock fallback and may differ from live-only runs.",
+    );
+  } else if (baselineHasFallback && !revisedHasFallback) {
+    warnings.push(
+      "Baseline plan used a live-provider mock fallback while the revised plan did not.",
+    );
+  } else if (baselineHasFallback && revisedHasFallback) {
+    warnings.push("Both compared plans include live-provider mock fallbacks.");
   }
   return warnings;
 }

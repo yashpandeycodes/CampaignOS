@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, HelpCircle, ShieldCheck } from "lucide-rea
 import { Alert, Badge, Button, Dialog, Divider } from "@/components/ui";
 import { formatInr, formatViewsCount } from "@/lib/formatters";
 import type { ApprovalErrorState } from "@/lib/hooks/use-campaign-intake";
+import { describePlanProvenance } from "@/lib/provenance";
 import type { CampaignPlanResponse } from "@/types/contracts";
 
 export interface PlanApprovalDialogProps {
@@ -35,10 +36,7 @@ export function PlanApprovalDialog({
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
 
   const allocation = plan.allocation ?? null;
-  const hasMockOrSimulated =
-    plan.metadata.ml_is_mock ||
-    plan.metadata.llm_is_mock ||
-    plan.metadata.data_contains_simulated_fields;
+  const provenance = describePlanProvenance(plan.metadata);
   const isDraftEligible = plan.status === "draft" && allocation !== null;
   const isBusy = isApproving || isCheckingStatus;
   const confirmBlockedByUncertainState = Boolean(approvalError?.isUncertain);
@@ -129,13 +127,15 @@ export function PlanApprovalDialog({
           .
         </p>
 
-        {hasMockOrSimulated ? (
+        {provenance.hasSimulatedOrMock || provenance.hasAnyFallback ? (
           <Alert
             variant="review"
             icon={<AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-review-accent" aria-hidden="true" />}
-            title="Contains mock or simulated data"
-            description="Approving this plan preserves all mock ML, mock LLM, and simulated creator/pricing labels. Approval does not verify simulated outputs as real-world results."
-          />
+            title={provenance.approvalTitle}
+            description={provenance.approvalDescription}
+          >
+            <p className="mt-1 text-[11px] text-muted-text">{provenance.summaryLine}</p>
+          </Alert>
         ) : null}
 
         {plan.disagreements.length > 0 || reviewFlaggedCreatorCount > 0 ? (

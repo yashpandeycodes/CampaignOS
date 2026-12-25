@@ -2,6 +2,7 @@ import backtestReportJson from "@/data/ml-evidence/backtest_report.json";
 import evaluationMetricsJson from "@/data/ml-evidence/evaluation_metrics.json";
 import modelMetadataJson from "@/data/ml-evidence/model_metadata.json";
 import splitManifestJson from "@/data/ml-evidence/split_manifest.json";
+import { formatWapeRate } from "@/lib/formatters";
 import { validateEvaluationBundle } from "@/lib/validation/evaluation-validator";
 import type { CampaignPlanResponse, HealthResponse } from "@/types/contracts";
 import type {
@@ -158,6 +159,8 @@ export function buildCreatorAlignmentStatus(): CreatorAlignmentStatus {
     sourceDocument: "ml/modeling/reports/CREATOR_ALIGNMENT.md",
     explanation:
       "None of the 7 simulated backend catalog IDs (cr_001–cr_007) match the 1,969 channel-title IDs in historical USvideos records. Active demo creators lack verified historical post linkage and fall back to cold-start inference when real ML mode runs.",
+    auditNote:
+      "Document-sourced audit snapshot from CREATOR_ALIGNMENT.md (2018-04-22 cutoff); re-run audit_creator_alignment if creator catalogs or processed splits change.",
   };
 }
 
@@ -183,6 +186,13 @@ export function buildRuntimeEvaluationContext(
   const activePlanMlIsMock = activePlan ? activePlan.metadata.ml_is_mock : null;
   const activeModelName = activePlan?.metadata.ml_model_name ?? null;
   const activeModelVersion = activePlan?.metadata.ml_model_version ?? null;
+  const activePlanIsMlFallback = Boolean(
+    activePlan?.metadata.ml_is_mock && activeModelName?.toLowerCase().includes("fallback"),
+  );
+  const activePlanIsLlmFallback = Boolean(
+    activePlan?.metadata.llm_is_mock &&
+      activePlan.metadata.llm_provider.toLowerCase().includes("fallback"),
+  );
 
   const modelVersionMismatchWithRuntime = Boolean(
     trainedModel &&
@@ -209,6 +219,8 @@ export function buildRuntimeEvaluationContext(
     activePlanMlIsMock,
     activePlanMlModelName: activeModelName,
     activePlanMlModelVersion: activeModelVersion,
+    activePlanIsMlFallback,
+    activePlanIsLlmFallback,
     modelVersionMismatchWithRuntime,
   };
 }
@@ -248,13 +260,6 @@ function buildMetricBars(
       isLowest,
     };
   });
-}
-
-function formatWapeMetric(val: number | null | undefined): string {
-  if (val === null || val === undefined || !Number.isFinite(val) || val < 0) {
-    return "Unavailable";
-  }
-  return `${(val * 100).toFixed(2)}%`;
 }
 
 function buildSegmentComparison(
@@ -315,7 +320,7 @@ function buildSegmentComparison(
   );
   const wapeBars = buildMetricBars(
     rowsInput.map((r) => ({ id: r.id, label: r.label, role: r.role, value: r.metrics?.wape })),
-    formatWapeMetric,
+    (val) => formatWapeRate(val, 2),
   );
 
   const catWinsMae = maeBars.find((b) => b.id === "catboost")?.isLowest === true;

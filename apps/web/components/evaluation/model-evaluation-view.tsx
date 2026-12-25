@@ -44,6 +44,7 @@ import {
   formatNullableCpvInr,
   formatNullableRate,
   formatSignedPercentDelta,
+  formatWapeRate,
 } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
@@ -120,8 +121,18 @@ export function ModelEvaluationView({
         <Alert
           variant="review"
           icon={<AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-review-accent" aria-hidden="true" />}
-          title="Active runtime uses Mock ML — this benchmark covers the offline trained CatBoost artifact"
-          description={`The connected campaign runtime currently reports ml_mode=${runtimeContext.runtimeMlMode}, llm_mode=${runtimeContext.runtimeLlmMode}, creator_data_source=${runtimeContext.runtimeCreatorDataSource ?? "simulated"}. Plan forecasts in the active campaign workspace do not invoke the trained CatBoost artifact evaluated below unless real ML mode is enabled on the backend.`}
+          title={
+            runtimeContext.activePlanIsMlFallback
+              ? "Active plan used Mock ML fallback — this benchmark covers the offline trained CatBoost artifact"
+              : runtimeContext.runtimeMlMode === "live" && runtimeContext.activePlanMlIsMock
+                ? "Active saved plan uses Mock ML — this benchmark covers the offline trained CatBoost artifact"
+                : "Active runtime uses Mock ML — this benchmark covers the offline trained CatBoost artifact"
+          }
+          description={`The connected campaign runtime currently reports ml_mode=${runtimeContext.runtimeMlMode}, llm_mode=${runtimeContext.runtimeLlmMode}, creator_data_source=${runtimeContext.runtimeCreatorDataSource ?? "simulated"}. ${
+            runtimeContext.runtimeMlMode === "live" && runtimeContext.activePlanMlIsMock
+              ? "The currently displayed plan retains its historical mock ML provenance."
+              : "Plan forecasts in the active campaign workspace do not invoke the trained CatBoost artifact evaluated below unless live ML mode runs cleanly without fallback."
+          }`}
         />
       ) : runtimeContext.modelVersionMismatchWithRuntime ? (
         <Alert
@@ -140,6 +151,21 @@ export function ModelEvaluationView({
           icon={<Info className="mt-0.5 h-4 w-4 shrink-0 text-info-accent" aria-hidden="true" />}
           title="Offline aggregate evaluation artifacts (backend API offline)"
           description="Displaying verified static evaluation artifacts bundled from repository ML outputs. Live backend health status is currently unavailable."
+        />
+      ) : runtimeContext.runtimeMlMode === "live" &&
+        runtimeContext.runtimeCreatorDataSource === "simulated" ? (
+        <Alert
+          variant="info"
+          icon={<Info className="mt-0.5 h-4 w-4 shrink-0 text-info-accent" aria-hidden="true" />}
+          title="Live CatBoost ML active with simulated creators — active catalog runs cold-start inference"
+          description={`Connected runtime reports ml_mode=${runtimeContext.runtimeMlMode}, llm_mode=${runtimeContext.runtimeLlmMode}, creator_data_source=simulated. Because simulated catalog IDs do not match historical USvideos channels (0 / 7 matched), live ML predictions default to cold-start inference rather than warm-history performance.`}
+        />
+      ) : runtimeContext.runtimeMlMode === "live" && runtimeContext.runtimeLlmMode === "mock" ? (
+        <Alert
+          variant="info"
+          icon={<Info className="mt-0.5 h-4 w-4 shrink-0 text-info-accent" aria-hidden="true" />}
+          title="Live CatBoost ML active · Mock LLM explanations"
+          description="Connected runtime uses live CatBoost forecasts alongside deterministic mock LLM goal parsing and explanations."
         />
       ) : null}
 
@@ -553,7 +579,7 @@ function EvaluationBody({
                   {formatBenchmarkViews(coldMetrics.mae, 2)} views
                 </p>
                 <p className="mt-1 text-muted-text">
-                  WAPE: <span className="tabular-nums">{formatNullableRate(coldMetrics.wape, 2)}</span>
+                  WAPE: <span className="tabular-nums">{formatWapeRate(coldMetrics.wape, 2)}</span>
                 </p>
               </div>
               <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
@@ -562,7 +588,7 @@ function EvaluationBody({
                   {formatBenchmarkViews(coldBaseline?.mae, 2)} views
                 </p>
                 <p className="mt-1 text-muted-text">
-                  WAPE: <span className="tabular-nums">{formatNullableRate(coldBaseline?.wape, 2)}</span>{" "}
+                  WAPE: <span className="tabular-nums">{formatWapeRate(coldBaseline?.wape, 2)}</span>{" "}
                   (constant {formatBenchmarkViews(metrics.train_cold_start_median_fallback_views)})
                 </p>
               </div>
@@ -759,6 +785,7 @@ function EvaluationBody({
                 {creatorAlignment.explanation} Source:{" "}
                 <code className="font-mono text-[11px]">{creatorAlignment.sourceDocument}</code>.
               </p>
+              <p className="mt-1.5 text-[11px] text-muted-text">{creatorAlignment.auditNote}</p>
             </div>
           </div>
         </PanelContent>
