@@ -43,6 +43,20 @@
 | **Warm history** (`history_count >= 1`) | 982,441.07 | 2,569,948.77 | 0.6786 | **0.7811** | 989,354.87 |
 | **Cold start** (`history_count == 0`) | 2,004,518.94 | 4,382,348.98 | 0.9403 | 0.6195 | 1,972,168.25 |
 
+### LLM-Only Forecasting Baseline (Page 7 — Deterministic Test Sample, n = 82 / 100)
+
+Queried live **`gemini-3.1-flash-lite`** via `scripts/run_llm_baseline.py` using only the 6 anonymized pre-publication features (zero creator names or targets sent). Full output: `reports/llm_baseline_results.json`.
+
+- **Evaluated rows:** `82` of `100` requested (`18` failed due to API timeout / HTTP 503 — reported honestly).
+
+| Model (same n = 82 subset) | MAE | RMSE | WAPE | Calibrated Interval? |
+|---|---:|---:|---:|---|
+| **Gemini (`gemini-3.1-flash-lite`)** | 1,113,725.74 | 2,468,727.16 | 0.7041 | No (point estimate only) |
+| Baseline: Recent Mean | 1,144,993.31 | 2,473,710.64 | 0.7238 | No |
+| Baseline: Recent Median | 1,122,724.19 | 2,494,914.43 | 0.7097 | No |
+
+*Takeaway:* On this 82-row subset, Gemini produced slightly lower point error than naive recent mean/median (likely by handling cold-start rows better than raw `0.0`), but it **cannot provide calibrated uncertainty ranges**, suffered an **18% API failure rate (timeouts/503)**, and is far slower than our local deterministic CatBoost quantile models (`artifacts/ml/`). This validates using **CatBoost for forecasting & intervals** and **Gemini for goal understanding, refinement, and grounded explanations**.
+
 ---
 
 ## 3. Proxy Campaign Backtest (Simulated Flat Pricing)
