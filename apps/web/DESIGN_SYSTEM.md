@@ -52,11 +52,20 @@ Local-first font stacks avoid mandatory network font downloads during offline/sa
 
 ## 3. Spacing, Radii, Elevation & Motion
 
-- **Spacing:** `4px` base grid (`4, 8, 12, 16, 20, 24, 32, 48px`).
+- **Spacing:** `4px` base grid (`4, 8, 12, 16, 20, 24, 32, 48px`). Outer `AppShell` / `WorkspaceHeader` container width widened to `max-w-[1440px]` with responsive horizontal padding (`px-4 sm:px-6`) across viewports `320px`–`1920px`.
 - **Radii:** `--radius-sm` (`6px`) for tags/badges, `--radius-md` (`8px`) for buttons/inputs, `--radius-lg` (`10px`) for panels/dialogs/drawers.
 - **Shadows:** Prefer `1px solid var(--border-subtle)` + surface separation; reserve `--shadow-drawer` and `--shadow-modal` for overlays.
 - **Z-index:** `--z-header: 30`, `--z-overlay: 40`, `--z-modal: 50`, `--z-tooltip: 60`.
-- **Motion:** Transitions (`120ms`–`240ms`) collapse to `0ms` automatically under `@media (prefers-reduced-motion: reduce)`.
+- **Motion:** Transitions (`120ms`–`240ms`) collapse to `0.01ms` / `scroll-behavior: auto` globally under `@media (prefers-reduced-motion: reduce)` in [app/globals.css](file:///D:/CampaignOS/apps/web/app/globals.css).
+
+### Creator Categorical Encoding & Non-Color Differentiation
+- **8-hue deterministic palette (`lib/creator-colors.ts`):** Expanded `CREATOR_PALETTE_CLASSES` to 8 accessible categorical hues (`#635BDB`, `#16866A`, `#2563EB`, `#D97706`, `#DB2777`, `#0891B2`, `#7C3AED`, `#EA580C`) so all 7 simulated creators (`cr_001..cr_007`) map to unique colors without collision.
+- **Pattern overlays (`getCreatorPatternStyle`):** Paired every creator color swatch and allocation bar segment (`BudgetAllocationBar`, `CreatorPredictionComparison`, `CreatorAllocationTable`, `PlanComparisonView`) with deterministic CSS stripe/dot overlays so charts never rely on color alone.
+
+### WCAG 2.2 AA Interaction & Accessibility Standards
+- **Minimum Target Sizes:** Interactive inline chips (`Keep`/`Exclude`, staged constraints, clarification options), `"Inspect"`/`"Forecast"`/`"Evidence"` links, disclosure toggles, `<summary>` controls, and workspace jump anchors maintain `>= 24px` height (`min-h-6` / `min-h-7` / `min-h-8`).
+- **Heading & Landmark Discipline:** `EmptyState` and `ErrorState` expose `headingAs` (`"h2"` / `"h3"` / `"h4"`) and `PanelTitle` exposes `as` so `h1 -> h2 -> h3` sequences remain unbroken across empty, invalid, comparison, and evaluation states.
+- **Accessible Tables & Overlays:** All data tables render `<caption className="sr-only">`; `Drawer` renders `<div role="dialog" aria-modal="true">`; `useOverlayBehavior` marks non-portal `document.body` siblings `inert` (with `aria-hidden="true"` fallback) and falls back to `#main-content` focus if a trigger unmounts while open.
 
 ---
 

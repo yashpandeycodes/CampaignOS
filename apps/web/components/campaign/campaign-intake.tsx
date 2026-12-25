@@ -15,6 +15,7 @@ import {
   buildModelEvaluationViewModel,
   DEFAULT_EVALUATION_ARTIFACTS,
 } from "@/lib/evaluation-adapter";
+import { formatInr } from "@/lib/formatters";
 import {
   useCampaignIntake,
   type HealthStatus,
@@ -206,8 +207,19 @@ export function CampaignIntake({
   const headerSubtitle = showEvaluation
     ? "Model evaluation & calibration"
     : showWorkspace && intake.plan
-      ? `Campaign ${intake.plan.campaign_id} · ${intake.plan.status === "approved" ? "Approved plan" : "Draft workspace"}`
+      ? `Campaign ${intake.plan.campaign_id} · ${intake.plan.status === "approved" ? "Approved plan" : "Draft workspace"}${
+          intake.plan.allocation ? ` · ${formatInr(intake.plan.allocation.budget_inr)}` : ""
+        }`
       : undefined;
+
+  const focusMainRegion = () => {
+    window.requestAnimationFrame(() => {
+      const main = document.getElementById("main-content");
+      if (main instanceof HTMLElement) {
+        main.focus();
+      }
+    });
+  };
 
   return (
     <AppShell
@@ -219,7 +231,7 @@ export function CampaignIntake({
           navigation={
             <nav
               aria-label="Workspace views"
-              className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-border bg-subtle p-0.5"
+              className="flex max-w-full items-center gap-1 overflow-x-auto rounded-[var(--radius-md)] border border-border bg-subtle p-0.5"
             >
               <button
                 type="button"
@@ -231,11 +243,11 @@ export function CampaignIntake({
                   });
                 }}
                 className={cn(
-                  "cursor-pointer rounded-[var(--radius-sm)] px-3 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
+                  "min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] sm:px-3",
                   FOCUS_RING_CLASS,
                   intake.workspaceView === "brief"
-                    ? "bg-surface text-foreground shadow-xs"
-                    : "text-secondary-text hover:text-foreground",
+                    ? "border-border-control bg-surface text-foreground shadow-xs"
+                    : "border-transparent text-secondary-text hover:text-foreground",
                 )}
               >
                 {!hasDraftPlan && intake.plan?.status === "needs_clarification"
@@ -246,13 +258,16 @@ export function CampaignIntake({
                 <button
                   type="button"
                   aria-current={intake.workspaceView === "plan" ? "page" : undefined}
-                  onClick={intake.switchToPlan}
+                  onClick={() => {
+                    intake.switchToPlan();
+                    focusMainRegion();
+                  }}
                   className={cn(
-                    "cursor-pointer rounded-[var(--radius-sm)] px-3 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
+                    "min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] sm:px-3",
                     FOCUS_RING_CLASS,
                     intake.workspaceView === "plan"
-                      ? "bg-surface text-foreground shadow-xs"
-                      : "text-secondary-text hover:text-foreground",
+                      ? "border-border-control bg-surface text-foreground shadow-xs"
+                      : "border-transparent text-secondary-text hover:text-foreground",
                   )}
                 >
                   Current plan
@@ -261,13 +276,16 @@ export function CampaignIntake({
               <button
                 type="button"
                 aria-current={intake.workspaceView === "evaluation" ? "page" : undefined}
-                onClick={intake.switchToEvaluation}
+                onClick={() => {
+                  intake.switchToEvaluation();
+                  focusMainRegion();
+                }}
                 className={cn(
-                  "cursor-pointer rounded-[var(--radius-sm)] px-3 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
+                  "min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] sm:px-3",
                   FOCUS_RING_CLASS,
                   intake.workspaceView === "evaluation"
-                    ? "bg-surface text-foreground shadow-xs"
-                    : "text-secondary-text hover:text-foreground",
+                    ? "border-border-control bg-surface text-foreground shadow-xs"
+                    : "border-transparent text-secondary-text hover:text-foreground",
                 )}
               >
                 Model evaluation
@@ -296,17 +314,19 @@ export function CampaignIntake({
               <Button
                 variant="ghost"
                 size="sm"
-                leadingIcon={<HelpCircle className="h-4 w-4" aria-hidden="true" />}
+                leadingIcon={<HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />}
                 onClick={() => setHelpOpen(true)}
               >
-                <span className={hasDraftPlan ? "hidden sm:inline" : undefined}>How it works</span>
+                <span className={hasDraftPlan ? "sr-only sm:not-sr-only" : undefined}>
+                  How it works
+                </span>
               </Button>
             </div>
           }
         />
       }
       contextPanel={
-        showWorkspace && intake.plan ? (
+        showWorkspace && intake.plan && !intake.compareMode ? (
           <DecisionContextPanel
             plan={intake.plan}
             originalBrief={intake.brief}
@@ -466,12 +486,25 @@ export function CampaignIntake({
       >
         <div className="space-y-3 text-sm leading-relaxed text-secondary-text">
           <p>
-            Start by describing what you are launching, who you want to reach, and your budget in
-            ordinary language—no filter forms required.
+            1. <strong className="font-medium text-foreground">Describe your goal:</strong> Enter
+            what you are launching, target audience, and budget in plain language. If key details
+            are missing, the backend asks focused clarification questions while keeping your brief
+            editable.
           </p>
           <p>
-            If a critical detail (such as campaign budget) is missing, the backend asks focused
-            clarification questions while keeping your original brief editable.
+            2. <strong className="font-medium text-foreground">Review allocation &amp; forecasts:</strong>{" "}
+            Inspect optimized creator spend, quantile view ranges (low / p50 / high), historical
+            baselines, and uncalibrated interval disclosures.
+          </p>
+          <p>
+            3. <strong className="font-medium text-foreground">Audit specialists &amp; refine:</strong>{" "}
+            Review Trend Scout, Influencer Intel, and Campaign Auditor evidence or disagreements,
+            then adjust budget or pin/exclude creators conversationally.
+          </p>
+          <p>
+            4. <strong className="font-medium text-foreground">Compare &amp; approve:</strong>{" "}
+            Compare revised drafts side by side, approve an eligible non-empty plan, and inspect
+            offline model benchmarks in Model evaluation.
           </p>
           <Divider />
           <p className="text-xs text-muted-text">

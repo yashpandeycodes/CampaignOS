@@ -130,7 +130,7 @@ export function ClarificationPanel({
                 <Badge variant="neutral">{questions.length} questions</Badge>
               ) : null}
             </div>
-            <span className="font-mono text-xs text-muted-text">{planId}</span>
+            <span className="break-all font-mono text-xs text-muted-text">{planId}</span>
           </div>
 
           <div className="space-y-5">
@@ -181,7 +181,7 @@ export function ClarificationPanel({
                             aria-pressed={selected}
                             onClick={() => onAnswerChange(item.question_id, option)}
                             className={cn(
-                              "cursor-pointer rounded-[var(--radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-60",
+                              "min-h-8 max-w-full cursor-pointer whitespace-normal break-words rounded-[var(--radius-md)] border px-3 py-1.5 text-left text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-60",
                               FOCUS_RING_CLASS,
                               selected
                                 ? "border-accent-border bg-selected text-accent-hover"

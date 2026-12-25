@@ -40,7 +40,7 @@ export function MetricComparisonGroup({
           return (
             <div key={item.id} className="space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
                   <span
                     aria-hidden="true"
                     className={cn(
@@ -49,12 +49,12 @@ export function MetricComparisonGroup({
                         ? "bg-accent"
                         : isMedian
                           ? "bg-border-control"
-                          : "border-2 border-border-control bg-surface",
+                          : "border-2 border-border-control bg-secondary-text",
                     )}
                   />
                   <span
                     className={cn(
-                      "truncate",
+                      "min-w-0 break-words",
                       isModel ? "font-semibold text-foreground" : "font-medium text-secondary-text",
                     )}
                   >
@@ -68,7 +68,7 @@ export function MetricComparisonGroup({
                 </div>
                 <span
                   className={cn(
-                    "tabular-nums shrink-0 font-mono",
+                    "tabular-nums shrink-0 font-mono sm:text-right",
                     isUnavailable
                       ? "text-muted-text"
                       : isModel
@@ -97,7 +97,7 @@ export function MetricComparisonGroup({
                         ? "bg-accent"
                         : isMedian
                           ? "bg-border-control"
-                          : "bg-muted-text/55",
+                          : "bg-secondary-text",
                     )}
                     style={{ width: `${Math.max(item.widthPct, 2)}%` }}
                   />
@@ -200,7 +200,7 @@ export function CoverageCalibrationChart({
                     className={cn(
                       "h-full transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-standard)]",
                       row.tone === "model_uncalibrated"
-                        ? "bg-accent/45"
+                        ? "border-r border-accent bg-accent/80"
                         : row.tone === "cold"
                           ? "bg-review-accent"
                           : "bg-accent",

@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
-import { getCreatorColorClass } from "@/lib/creator-colors";
+import { getCreatorColorClass, getCreatorPatternStyle } from "@/lib/creator-colors";
 import { formatInr, formatPercent, formatShortAlias } from "@/lib/formatters";
 import type { AllocationItem } from "@/types/contracts";
 
@@ -110,7 +110,7 @@ export function BudgetAllocationBar({
       <div
         role="img"
         aria-label={barSummary}
-        className="flex h-4 w-full overflow-hidden rounded-[var(--radius-sm)] border border-border bg-subtle"
+        className="flex h-5 w-full overflow-hidden rounded-[var(--radius-sm)] border border-border bg-subtle"
       >
         {segments.map((seg) => {
           const isSelected = selectedCreatorId === seg.creator_id;
@@ -119,12 +119,12 @@ export function BudgetAllocationBar({
           return (
             <div
               key={seg.creator_id}
-              style={{ width: `${seg.width_pct}%` }}
+              style={{ width: `${seg.width_pct}%`, ...getCreatorPatternStyle(seg.creator_id) }}
               title={`${seg.display_alias} (${seg.creator_id}): ${formatInr(seg.total_cost_inr)} (${formatPercent(seg.share_pct)})`}
               className={cn(
                 "h-full border-r border-surface transition-opacity duration-[var(--duration-fast)] ease-[var(--ease-standard)] last:border-r-0",
                 seg.colorClass,
-                isDimmed ? "opacity-35" : "opacity-100",
+                isDimmed ? "opacity-55" : "opacity-100",
                 isSelected && "ring-2 ring-inset ring-surface",
               )}
             />
@@ -172,7 +172,8 @@ export function BudgetAllocationBar({
                 <span className="flex min-w-0 items-center gap-2">
                   <span
                     aria-hidden="true"
-                    className={cn("h-2.5 w-2.5 shrink-0 rounded-full", seg.colorClass)}
+                    style={getCreatorPatternStyle(seg.creator_id)}
+                    className={cn("h-3 w-3 shrink-0 rounded-full", seg.colorClass)}
                   />
                   <span className="min-w-0 truncate text-xs font-medium text-foreground">
                     {formatShortAlias(seg.display_alias)}

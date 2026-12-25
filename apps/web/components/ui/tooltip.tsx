@@ -48,7 +48,8 @@ export function Tooltip({ content, side = "top", children, className }: TooltipP
           triggerProps.onBlur?.(event);
         },
         onKeyDown: (event) => {
-          if (event.key === "Escape") {
+          if (event.key === "Escape" && open) {
+            event.stopPropagation();
             setOpen(false);
           }
           triggerProps.onKeyDown?.(event);
@@ -57,14 +58,19 @@ export function Tooltip({ content, side = "top", children, className }: TooltipP
     : children;
 
   return (
-    <span className={cn("relative inline-flex", className)}>
+    <span
+      data-tooltip-open={open ? "true" : undefined}
+      className={cn("relative inline-flex", className)}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
       {enhancedChild}
       {open ? (
         <span
           id={tooltipId}
           role="tooltip"
           className={cn(
-            "pointer-events-none absolute left-1/2 z-[var(--z-tooltip)] w-max max-w-xs -translate-x-1/2 rounded-[var(--radius-sm)] bg-foreground px-2.5 py-1.5 text-xs font-medium text-surface shadow-[var(--shadow-popover)]",
+            "absolute left-1/2 z-[var(--z-tooltip)] w-max max-w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 rounded-[var(--radius-sm)] bg-foreground px-2.5 py-1.5 text-xs font-medium text-surface shadow-[var(--shadow-popover)]",
             side === "top" ? "bottom-full mb-2" : "top-full mt-2",
           )}
         >

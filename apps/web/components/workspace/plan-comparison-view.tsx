@@ -24,7 +24,7 @@ import {
   PanelTitle,
   Select,
 } from "@/components/ui";
-import { getCreatorColorClass } from "@/lib/creator-colors";
+import { getCreatorColorClass, getCreatorPatternStyle } from "@/lib/creator-colors";
 import {
   formatInr,
   formatIsoDate,
@@ -89,7 +89,7 @@ function CreatorInspectLinks({
           type="button"
           onClick={() => onInspectCreatorForecast(creatorId, forecastTargetPlanId)}
           className={cn(
-            "cursor-pointer rounded text-accent-hover hover:underline",
+            "inline-flex min-h-6 cursor-pointer items-center rounded px-2 py-0.5 text-accent-hover hover:underline",
             FOCUS_RING_CLASS,
           )}
         >
@@ -101,7 +101,7 @@ function CreatorInspectLinks({
           type="button"
           onClick={() => onInspectCreatorEvidence(creatorId, evidenceTargetPlanId)}
           className={cn(
-            "cursor-pointer rounded text-secondary-text hover:text-foreground hover:underline",
+            "inline-flex min-h-6 cursor-pointer items-center rounded px-2 py-0.5 text-secondary-text hover:text-foreground hover:underline",
             FOCUS_RING_CLASS,
           )}
         >
@@ -156,7 +156,7 @@ function DualDistributionBar({
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-foreground">{label}</span>
-          <span className="font-mono text-[11px] text-muted-text">{plan.plan_id}</span>
+          <span className="break-all font-mono text-[11px] text-muted-text">{plan.plan_id}</span>
         </div>
         <span className="tabular-nums font-medium text-foreground">
           {formatInr(alloc.total_spend_inr)} spent of {formatInr(alloc.budget_inr)}
@@ -185,7 +185,7 @@ function DualDistributionBar({
                   "h-full border-r border-surface/60 last:border-r-0",
                   getCreatorColorClass(item.creator_id),
                 )}
-                style={{ width: `${widthWithinPlan}%` }}
+                style={{ width: `${widthWithinPlan}%`, ...getCreatorPatternStyle(item.creator_id) }}
                 title={`${item.display_alias}: ${formatInr(item.total_cost_inr)} (${formatPercent(
                   item.share_of_budget_pct,
                 )})`}
@@ -213,7 +213,8 @@ function DualDistributionBar({
           >
             <span
               aria-hidden="true"
-              className={cn("h-2 w-2 shrink-0 rounded-full", getCreatorColorClass(item.creator_id))}
+              style={getCreatorPatternStyle(item.creator_id)}
+              className={cn("h-2.5 w-2.5 shrink-0 rounded-full", getCreatorColorClass(item.creator_id))}
             />
             <span className="font-medium text-foreground">
               {formatShortAlias(item.display_alias)}
@@ -303,7 +304,7 @@ function ComparisonContent({
         </PanelHeader>
 
         <PanelContent className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
               <p className="text-xs text-muted-text">Total budget</p>
               <p className="mt-1 tabular-nums text-sm font-semibold text-foreground">
@@ -444,7 +445,7 @@ function ComparisonContent({
                 aria-pressed={scaleMode === "budget_inr"}
                 onClick={() => setScaleMode("budget_inr")}
                 className={cn(
-                  "cursor-pointer rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors",
+                  "min-h-8 cursor-pointer rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
                   FOCUS_RING_CLASS,
                   scaleMode === "budget_inr"
                     ? "bg-surface text-foreground shadow-xs"
@@ -458,7 +459,7 @@ function ComparisonContent({
                 aria-pressed={scaleMode === "normalized"}
                 onClick={() => setScaleMode("normalized")}
                 className={cn(
-                  "cursor-pointer rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors",
+                  "min-h-8 cursor-pointer rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
                   FOCUS_RING_CLASS,
                   scaleMode === "normalized"
                     ? "bg-surface text-foreground shadow-xs"
@@ -496,7 +497,7 @@ function ComparisonContent({
             scaleMode={scaleMode}
           />
 
-          <dl className="grid grid-cols-2 gap-3 border-t border-border pt-3 text-xs sm:grid-cols-4">
+          <dl className="grid grid-cols-1 gap-3 border-t border-border pt-3 text-xs min-[390px]:grid-cols-2 xl:grid-cols-4">
             <div>
               <dt className="text-muted-text">Unallocated budget</dt>
               <dd className="mt-0.5 tabular-nums font-medium text-foreground">
@@ -565,7 +566,7 @@ function ComparisonContent({
                   aria-pressed={creatorFilter === tab.id}
                   onClick={() => setCreatorFilter(tab.id)}
                   className={cn(
-                    "cursor-pointer rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors",
+                    "min-h-8 cursor-pointer rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
                     FOCUS_RING_CLASS,
                     creatorFilter === tab.id
                       ? "border-accent-border bg-selected text-foreground"
@@ -606,6 +607,9 @@ function ComparisonContent({
               {/* Desktop xl+ comparison table */}
               <div className="hidden overflow-x-auto xl:block">
                 <table className="w-full border-collapse text-left text-sm">
+                  <caption className="sr-only">
+                    Creator allocation changes between baseline and revised plan versions
+                  </caption>
                   <thead>
                     <tr className="border-b border-border text-xs font-medium text-muted-text">
                       <th scope="col" className="py-2.5 pr-3">
@@ -637,6 +641,7 @@ function ComparisonContent({
                             <div className="flex items-center gap-2">
                               <span
                                 aria-hidden="true"
+                                style={getCreatorPatternStyle(row.creator_id)}
                                 className={cn(
                                   "h-2.5 w-2.5 shrink-0 rounded-full",
                                   getCreatorColorClass(row.creator_id),
@@ -716,6 +721,7 @@ function ComparisonContent({
                           <div className="flex items-center gap-2">
                             <span
                               aria-hidden="true"
+                              style={getCreatorPatternStyle(row.creator_id)}
                               className={cn(
                                 "h-2.5 w-2.5 shrink-0 rounded-full",
                                 getCreatorColorClass(row.creator_id),
@@ -757,7 +763,7 @@ function ComparisonContent({
                         </div>
                       </div>
 
-                      <dl className="grid grid-cols-3 gap-2 border-t border-border pt-2">
+                      <dl className="grid grid-cols-2 gap-2.5 border-t border-border pt-2 sm:grid-cols-3">
                         <div>
                           <dt className="text-muted-text">Posts</dt>
                           <dd className="mt-0.5 tabular-nums font-medium text-foreground">
@@ -770,7 +776,7 @@ function ComparisonContent({
                             {formatInr(row.original_cost_inr)} → {formatInr(row.revised_cost_inr)}
                           </dd>
                         </div>
-                        <div>
+                        <div className="col-span-2 sm:col-span-1">
                           <dt className="text-muted-text">Delta</dt>
                           <dd className="mt-0.5 tabular-nums font-semibold text-foreground">
                             {formatSignedInrDelta(row.delta_cost_inr)}
@@ -807,7 +813,7 @@ function ComparisonContent({
         </PanelHeader>
 
         <PanelContent className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5 text-xs">
               <p className="text-muted-text">Low scenario</p>
               <p className="mt-1 tabular-nums text-sm font-semibold text-foreground">
@@ -869,8 +875,24 @@ function ComparisonContent({
                 ? "info"
                 : "review"
             }
-            icon={<Info className="mt-0.5 h-4 w-4 shrink-0 text-review-accent" aria-hidden="true" />}
-            title="Uncalibrated scenario range — not a calibrated probability interval"
+            icon={
+              <Info
+                className={cn(
+                  "mt-0.5 h-4 w-4 shrink-0",
+                  comparison.scenarioViews.baselineCalibrated &&
+                    comparison.scenarioViews.revisedCalibrated
+                    ? "text-info-text"
+                    : "text-review-accent",
+                )}
+                aria-hidden="true"
+              />
+            }
+            title={
+              comparison.scenarioViews.baselineCalibrated &&
+              comparison.scenarioViews.revisedCalibrated
+                ? "Calibrated campaign-level interval"
+                : "Uncalibrated scenario range — not a calibrated probability interval"
+            }
             description={comparison.scenarioViews.note}
           />
         </PanelContent>
@@ -893,30 +915,30 @@ function ComparisonContent({
             <div className="space-y-2 rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
               <p className="font-semibold text-foreground">Authoritative plan parameters</p>
               <dl className="space-y-1.5">
-                <div className="flex justify-between gap-2">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                   <dt className="text-muted-text">Objective</dt>
-                  <dd className="text-right font-medium text-foreground">
+                  <dd className="break-words text-left font-medium text-foreground sm:text-right">
                     {formatObjectiveLabel(comparison.constraintsComparison.baselineObjective)} →{" "}
                     {formatObjectiveLabel(comparison.constraintsComparison.revisedObjective)}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-2">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                   <dt className="text-muted-text">Optimizer objective used</dt>
-                  <dd className="text-right font-mono text-foreground">
+                  <dd className="break-all text-left font-mono text-foreground sm:text-right">
                     {comparison.constraintsComparison.baselineObjectiveUsed} →{" "}
                     {comparison.constraintsComparison.revisedObjectiveUsed}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-2">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                   <dt className="text-muted-text">Optimizer status</dt>
-                  <dd className="text-right font-mono text-foreground">
+                  <dd className="break-all text-left font-mono text-foreground sm:text-right">
                     {comparison.constraintsComparison.baselineOptimizerStatus} →{" "}
                     {comparison.constraintsComparison.revisedOptimizerStatus}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-2">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                   <dt className="text-muted-text">Skipped candidates</dt>
-                  <dd className="tabular-nums font-medium text-foreground">
+                  <dd className="tabular-nums text-left font-medium text-foreground sm:text-right">
                     {comparison.constraintsComparison.baselineSkippedCount} →{" "}
                     {comparison.constraintsComparison.revisedSkippedCount}
                   </dd>
@@ -936,16 +958,16 @@ function ComparisonContent({
             <div className="space-y-2 rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
               <p className="font-semibold text-foreground">Specialist & disagreement shifts</p>
               <dl className="space-y-1.5">
-                <div className="flex justify-between gap-2">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                   <dt className="text-muted-text">Reported disagreements</dt>
-                  <dd className="tabular-nums font-medium text-foreground">
+                  <dd className="tabular-nums text-left font-medium text-foreground sm:text-right">
                     {comparison.specialistChanges.baselineDisagreementCount} →{" "}
                     {comparison.specialistChanges.revisedDisagreementCount}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-2">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                   <dt className="text-muted-text">Creators with review / hold checks</dt>
-                  <dd className="tabular-nums font-medium text-foreground">
+                  <dd className="tabular-nums text-left font-medium text-foreground sm:text-right">
                     {comparison.specialistChanges.baselineReviewFlaggedCount} →{" "}
                     {comparison.specialistChanges.revisedReviewFlaggedCount}
                   </dd>
@@ -1056,7 +1078,11 @@ export function PlanComparisonView({
   if (comparableRevisions.length < 2 || !baselinePlan || !revisedPlan) {
     return (
       <Panel padding="md" className="sm:p-6">
+        <PanelTitle as="h1" className="sr-only">
+          Compare campaign plan versions
+        </PanelTitle>
         <EmptyState
+          headingAs="h2"
           icon={<GitCompare className="h-5 w-5" aria-hidden="true" />}
           title="At least two valid plans are needed to compare"
           description="Submit a refinement instruction first so you can compare the original and revised campaign drafts side-by-side."
@@ -1192,6 +1218,7 @@ export function PlanComparisonView({
       {!outcome.eligible ? (
         <Panel padding="md" className="sm:p-6">
           <EmptyState
+            headingAs="h2"
             icon={<ShieldAlert className="h-5 w-5" aria-hidden="true" />}
             title="Select two distinct comparable drafts"
             description={outcome.reason}

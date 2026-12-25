@@ -199,7 +199,7 @@ export function RefinementComposer({
     <Panel
       id="refine-section"
       padding="md"
-      className="scroll-mt-20 sm:p-6"
+      className="scroll-mt-28 sm:p-6 lg:scroll-mt-20"
       aria-labelledby="refine-campaign-heading"
     >
       <PanelHeader>
@@ -274,7 +274,7 @@ export function RefinementComposer({
                     disabled={!canEdit}
                     onClick={() => handleSuggestionClick(item.prompt)}
                     className={cn(
-                      "cursor-pointer rounded-[var(--radius-sm)] border border-border bg-subtle px-2.5 py-1 text-xs font-medium text-secondary-text transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-50",
+                      "min-h-7 max-w-full cursor-pointer rounded-[var(--radius-sm)] border border-border bg-subtle px-2.5 py-1 text-left text-xs font-medium text-secondary-text transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-50",
                       FOCUS_RING_CLASS,
                     )}
                   >
@@ -299,7 +299,7 @@ export function RefinementComposer({
                       disabled={!canEdit}
                       onClick={() => onTogglePin(id)}
                       className={cn(
-                        "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border border-accent-border bg-surface px-2 py-0.5 font-medium text-accent-hover hover:bg-hover disabled:opacity-50",
+                        "inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1 whitespace-normal break-words rounded-[var(--radius-sm)] border border-accent-border bg-surface px-2.5 py-1 text-left font-medium text-accent-hover transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] hover:bg-hover disabled:opacity-50",
                         FOCUS_RING_CLASS,
                       )}
                       aria-label={`Remove staged keep for ${id}`}
@@ -318,7 +318,7 @@ export function RefinementComposer({
                       disabled={!canEdit}
                       onClick={() => onToggleExclude(id)}
                       className={cn(
-                        "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border border-review-border bg-review-tint px-2 py-0.5 font-medium text-review-text hover:opacity-90 disabled:opacity-50",
+                        "inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1 whitespace-normal break-words rounded-[var(--radius-sm)] border border-review-border bg-review-tint px-2.5 py-1 text-left font-medium text-review-text transition-opacity duration-[var(--duration-fast)] ease-[var(--ease-standard)] hover:opacity-90 disabled:opacity-50",
                         FOCUS_RING_CLASS,
                       )}
                       aria-label={`Remove staged exclude for ${id}`}
@@ -335,7 +335,7 @@ export function RefinementComposer({
                   disabled={!canEdit}
                   onClick={onClearStaged}
                   className={cn(
-                    "cursor-pointer rounded-[var(--radius-sm)] text-xs font-medium text-muted-text hover:text-foreground disabled:opacity-50",
+                    "min-h-7 cursor-pointer rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-muted-text transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] hover:text-foreground disabled:opacity-50",
                     FOCUS_RING_CLASS,
                   )}
                 >
@@ -440,7 +440,7 @@ export function RefinementComposer({
                   <Badge variant="review" size="sm">
                     Clarification needed
                   </Badge>
-                  <span className="font-mono text-[11px] text-muted-text">
+                  <span className="break-all font-mono text-[11px] text-muted-text">
                     {pendingClarification.plan_id}
                   </span>
                 </div>
@@ -488,7 +488,7 @@ export function RefinementComposer({
                             disabled={isSubmittingClarification}
                             onClick={() => onClarificationAnswerChange(q.question_id, opt)}
                             className={cn(
-                              "cursor-pointer rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs transition-colors duration-[var(--duration-fast)]",
+                              "min-h-7 max-w-full cursor-pointer whitespace-normal break-words rounded-[var(--radius-sm)] border px-2.5 py-1 text-left text-xs transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
                               FOCUS_RING_CLASS,
                               isChosen
                                 ? "border-accent-border bg-selected font-semibold text-foreground"
@@ -593,7 +593,7 @@ export function RefinementComposer({
                 aria-controls={activityListId}
                 onClick={() => setActivityOpen((prev) => !prev)}
                 className={cn(
-                  "flex cursor-pointer items-center gap-1.5 rounded-[var(--radius-sm)] text-xs font-medium text-secondary-text hover:text-foreground",
+                  "-ml-2 flex min-h-7 cursor-pointer items-center gap-1.5 rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-secondary-text transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] hover:text-foreground",
                   FOCUS_RING_CLASS,
                 )}
               >
@@ -656,7 +656,7 @@ export function RefinementComposer({
                                   type="button"
                                   onClick={() => onSelectRevisionIndex(revIdx)}
                                   className={cn(
-                                    "cursor-pointer rounded font-mono text-[11px] text-accent-hover hover:underline",
+                                    "inline-flex min-h-6 cursor-pointer items-center rounded px-1.5 py-0.5 font-mono text-[11px] text-accent-hover hover:underline",
                                     FOCUS_RING_CLASS,
                                   )}
                                 >

@@ -156,12 +156,13 @@ export function SpecialistEvidenceDrawer({
         ) : undefined
       }
       footer={
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex w-full flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
           {creator && isSelected && onSwitchToPrediction ? (
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="w-full sm:w-auto"
               leadingIcon={<TrendingUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
               trailingIcon={<ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
               onClick={() => onSwitchToPrediction(creator.creator_id)}
@@ -169,9 +170,14 @@ export function SpecialistEvidenceDrawer({
               View prediction details
             </Button>
           ) : (
-            <span />
+            <span className="hidden sm:inline" />
           )}
-          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full sm:w-auto"
+            onClick={() => onOpenChange(false)}
+          >
             Close
           </Button>
         </div>

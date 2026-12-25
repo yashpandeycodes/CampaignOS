@@ -85,7 +85,7 @@ export function PredictionDetailsDrawer({
               </Badge>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-3">
               <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3">
                 <p className="text-xs text-muted-text">Low ({creator.posts_allocated}p)</p>
                 <p className="mt-1 tabular-nums text-base font-semibold text-foreground">
@@ -125,7 +125,7 @@ export function PredictionDetailsDrawer({
               1-post historical baseline & 1st-post efficiency
             </h3>
             <dl className="space-y-2 text-xs">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                 <dt className="text-muted-text">
                   Historical avg baseline (1 post
                   {!creator.has_no_historical_posts &&
@@ -135,7 +135,7 @@ export function PredictionDetailsDrawer({
                     : ""}
                   )
                 </dt>
-                <dd className="tabular-nums font-medium text-foreground">
+                <dd className="tabular-nums font-medium text-foreground sm:text-right">
                   {creator.has_no_historical_posts
                     ? "No historical posts"
                     : creator.baseline_recent_avg_views !== null
@@ -144,9 +144,9 @@ export function PredictionDetailsDrawer({
                 </dd>
               </div>
 
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                 <dt className="text-muted-text">Historical median baseline (1 post)</dt>
-                <dd className="tabular-nums font-medium text-foreground">
+                <dd className="tabular-nums font-medium text-foreground sm:text-right">
                   {creator.has_no_historical_posts
                     ? "No historical posts"
                     : creator.baseline_median_views !== null
@@ -155,31 +155,31 @@ export function PredictionDetailsDrawer({
                 </dd>
               </div>
 
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                 <dt className="text-muted-text">1st-post predicted CPV (INR per predicted view)</dt>
-                <dd className="tabular-nums font-medium text-foreground">
+                <dd className="tabular-nums font-medium text-foreground sm:text-right">
                   {creator.predicted_cpv_inr !== null
                     ? `${formatNullableCpvInr(creator.predicted_cpv_inr)} / view`
                     : "Unavailable"}
                 </dd>
               </div>
 
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                 <dt className="text-muted-text">Expected engagement rate (allocated scope)</dt>
-                <dd className="tabular-nums font-medium text-foreground">
+                <dd className="tabular-nums font-medium text-foreground sm:text-right">
                   {creator.expected_engagement_rate === null
                     ? "Unavailable"
                     : formatNullableRate(creator.expected_engagement_rate)}
                 </dd>
               </div>
 
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                 <dt className="text-muted-text">
                   {predictionModel.ml_is_mock
                     ? "Historical sample size"
                     : "ML inference sample size"}
                 </dt>
-                <dd className="tabular-nums font-medium text-foreground">
+                <dd className="tabular-nums font-medium text-foreground sm:text-right">
                   {creator.sample_size_posts !== null
                     ? `${formatNullableCount(creator.sample_size_posts)} ${
                         creator.sample_size_posts === 1 ? "post" : "posts"
@@ -189,18 +189,18 @@ export function PredictionDetailsDrawer({
               </div>
 
               {creator.performance_consistency ? (
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                   <dt className="text-muted-text">Historical consistency</dt>
-                  <dd className="font-medium text-foreground">
+                  <dd className="font-medium text-foreground sm:text-right">
                     {creator.performance_consistency.replace(/_/g, " ")}
                   </dd>
                 </div>
               ) : null}
 
               {creator.topic_overlap !== null ? (
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                   <dt className="text-muted-text">Topic overlap</dt>
-                  <dd className="tabular-nums font-medium text-foreground">
+                  <dd className="tabular-nums font-medium text-foreground sm:text-right">
                     {formatNullableRate(creator.topic_overlap)}
                   </dd>
                 </div>
@@ -268,14 +268,14 @@ export function PredictionDetailsDrawer({
             <h3 className="font-heading text-sm font-semibold text-foreground">
               Provenance & technical details
             </h3>
-            <dl className="space-y-1.5">
-              <div className="flex items-center justify-between gap-3">
+            <dl className="space-y-2">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                 <dt className="text-muted-text">Creator ID</dt>
-                <dd className="font-mono text-foreground">{creator.creator_id}</dd>
+                <dd className="break-all font-mono text-foreground sm:text-right">{creator.creator_id}</dd>
               </div>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                 <dt className="text-muted-text">Raw historical avg / median (backend)</dt>
-                <dd className="tabular-nums font-mono text-foreground">
+                <dd className="tabular-nums font-mono text-foreground sm:text-right">
                   {creator.baseline_recent_avg_views !== null
                     ? `${formatViewsCount(creator.baseline_recent_avg_views)} views`
                     : "Unavailable"}{" "}
@@ -285,15 +285,15 @@ export function PredictionDetailsDrawer({
                     : "Unavailable"}
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                 <dt className="text-muted-text">ML engine</dt>
-                <dd className="font-mono text-foreground">
+                <dd className="break-words font-mono text-foreground sm:text-right">
                   {predictionModel.ml_model_name} {predictionModel.ml_model_version}
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                 <dt className="text-muted-text">Prediction source</dt>
-                <dd className="font-medium text-foreground">
+                <dd className="font-medium text-foreground sm:text-right">
                   {predictionModel.ml_is_mock
                     ? isFallbackIdentifier(predictionModel.ml_model_name)
                       ? "Deterministic mock fallback"
@@ -301,17 +301,17 @@ export function PredictionDetailsDrawer({
                     : "Trained model"}
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                 <dt className="text-muted-text">Data cutoff</dt>
-                <dd className="tabular-nums font-medium text-foreground">
+                <dd className="tabular-nums font-medium text-foreground sm:text-right">
                   {formatIsoDate(predictionModel.as_of_date)}
                 </dd>
               </div>
               {creator.creator_profile ? (
                 <>
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                     <dt className="text-muted-text">Creator profile source</dt>
-                    <dd className="font-medium text-foreground">
+                    <dd className="font-medium text-foreground sm:text-right">
                       {creator.creator_profile.data_source === "simulated"
                         ? "Simulated profile"
                         : creator.creator_profile.data_source}
@@ -319,11 +319,11 @@ export function PredictionDetailsDrawer({
                   </div>
                   {creator.creator_profile.data_source === "simulated" &&
                   creator.catalog_sample_size_posts !== null ? (
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                       <dt className="text-muted-text">
                         Simulated catalog summary (not ML history)
                       </dt>
-                      <dd className="tabular-nums font-mono text-foreground">
+                      <dd className="tabular-nums font-mono text-foreground sm:text-right">
                         {formatNullableCount(creator.catalog_sample_size_posts)} catalog posts
                         {creator.catalog_recent_avg_views !== null
                           ? ` · ${formatViewsCount(creator.catalog_recent_avg_views)} avg`
