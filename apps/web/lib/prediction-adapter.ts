@@ -4,6 +4,7 @@ import type {
   CampaignPlanResponse,
   ConfidenceLevel,
   CreatorProfile,
+  ObjectiveType,
   ScenarioViewsEstimate,
   Verdict,
   ViewsRange,
@@ -32,6 +33,9 @@ export interface CreatorPredictionViewModel {
   baseline_is_zero: boolean;
   has_no_historical_posts: boolean;
   sample_size_posts: number | null;
+  catalog_sample_size_posts: number | null;
+  catalog_recent_avg_views: number | null;
+  catalog_median_views: number | null;
   recent_k_used: number | null;
   performance_consistency: string | null;
   topic_overlap: number | null;
@@ -41,6 +45,13 @@ export interface CreatorPredictionViewModel {
 
 export interface CampaignPredictionViewModel {
   has_allocation: boolean;
+  has_allocated_posts: boolean;
+  total_spend_inr: number | null;
+  allocated_posts_count: number;
+  goal_objective: ObjectiveType | null;
+  objective_used: string | null;
+  all_engagement_predictions_missing: boolean;
+  all_cold_start_on_simulated: boolean;
   scenario_views_estimate: ScenarioViewsEstimate | null;
   scenario_interval_state: IntervalState;
   expected_cpv_inr: number | null;
@@ -105,6 +116,7 @@ function buildCreatorPredictionViewModel(
   item: AllocationItem,
   influencerRec: AgentRecommendation | undefined,
   profile: CreatorProfile | undefined,
+  mlIsMock: boolean,
 ): CreatorPredictionViewModel {
   const intervalState = classifyInterval(item.expected_views);
 
@@ -113,21 +125,22 @@ function buildCreatorPredictionViewModel(
     profile && Number.isFinite(profile.history_summary.avg_views_recent_k)
       ? profile.history_summary.avg_views_recent_k
       : null;
-  const baselineRecentAvg = evidenceRecentAvg ?? profileRecentAvg;
+  const baselineRecentAvg = evidenceRecentAvg ?? (mlIsMock ? profileRecentAvg : null);
 
   const evidenceMedian = findEvidenceNumber(influencerRec, "historical_median_views");
   const profileMedian =
     profile && Number.isFinite(profile.history_summary.median_views)
       ? profile.history_summary.median_views
       : null;
-  const baselineMedian = evidenceMedian ?? profileMedian;
+  const baselineMedian = evidenceMedian ?? (mlIsMock ? profileMedian : null);
 
   const evidenceSampleSize = findEvidenceNumber(influencerRec, "sample_size_posts");
-  const sampleSizePosts =
-    evidenceSampleSize ??
-    (profile && Number.isFinite(profile.history_summary.post_count)
+  const catalogSampleSize =
+    profile && Number.isFinite(profile.history_summary.post_count)
       ? profile.history_summary.post_count
-      : null);
+      : null;
+  // Never infer real ML model training/inference sample size from unrelated catalog history fields.
+  const sampleSizePosts = evidenceSampleSize ?? (mlIsMock ? catalogSampleSize : null);
 
   const rawEvidenceCpv = findEvidenceNumber(influencerRec, "predicted_cpv_inr");
   // Preserve null when expected p50 views are zero or invalid instead of coercing to ₹0.
@@ -171,6 +184,9 @@ function buildCreatorPredictionViewModel(
     baseline_is_zero: baselineRecentAvg === 0 && sampleSizePosts !== 0,
     has_no_historical_posts: sampleSizePosts === 0,
     sample_size_posts: sampleSizePosts,
+    catalog_sample_size_posts: catalogSampleSize,
+    catalog_recent_avg_views: profileRecentAvg,
+    catalog_median_views: profileMedian,
     recent_k_used: profile ? profile.history_summary.recent_k_used : null,
     performance_consistency: consistency,
     topic_overlap: topicOverlap,
@@ -203,6 +219,7 @@ export function buildCampaignPredictionViewModel(
       item,
       influencerRecsByCreator.get(item.creator_id),
       creatorsById?.[item.creator_id],
+      plan.metadata.ml_is_mock,
     ),
   );
 
@@ -218,8 +235,14 @@ export function buildCampaignPredictionViewModel(
     }
   }
 
+  const allocatedPostsCount = creatorPredictions.reduce((sum, row) => sum + row.posts_allocated, 0);
+  const hasAllocatedPosts = Boolean(
+    allocation && allocation.allocations.length > 0 && allocation.total_spend_inr > 0,
+  );
+
   const expectedCpvInr =
     allocation &&
+    hasAllocatedPosts &&
     allocation.expected_cpv_inr !== null &&
     allocation.expected_cpv_inr !== undefined &&
     Number.isFinite(allocation.expected_cpv_inr) &&
@@ -230,8 +253,25 @@ export function buildCampaignPredictionViewModel(
       ? allocation.expected_cpv_inr
       : null;
 
+  const allEngagementPredictionsMissing =
+    creatorPredictions.length > 0 &&
+    creatorPredictions.every((row) => row.expected_engagement_rate === null);
+
+  const allColdStartOnSimulated =
+    !plan.metadata.ml_is_mock &&
+    plan.metadata.data_contains_simulated_fields &&
+    creatorPredictions.length > 0 &&
+    creatorPredictions.every((row) => row.sample_size_posts === 0);
+
   return {
     has_allocation: allocation !== null,
+    has_allocated_posts: hasAllocatedPosts,
+    total_spend_inr: allocation ? allocation.total_spend_inr : null,
+    allocated_posts_count: allocatedPostsCount,
+    goal_objective: plan.interpreted_goal?.objective ?? null,
+    objective_used: allocation?.objective_used ?? null,
+    all_engagement_predictions_missing: allEngagementPredictionsMissing,
+    all_cold_start_on_simulated: allColdStartOnSimulated,
     scenario_views_estimate: scenarioEstimate,
     scenario_interval_state: scenarioIntervalState,
     expected_cpv_inr: expectedCpvInr,

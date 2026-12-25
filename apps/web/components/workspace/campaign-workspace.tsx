@@ -239,12 +239,20 @@ export function CampaignWorkspace({
       approval?.isApproving ||
       approval?.isCheckingStatus,
   );
+  const hasEmptyAllocation = Boolean(
+    latestPlan.allocation &&
+      (latestPlan.allocation.allocations.length === 0 || latestPlan.allocation.total_spend_inr <= 0),
+  );
+  const isCurrentViewEmptyAllocation = Boolean(
+    allocation && (allocation.allocations.length === 0 || allocation.total_spend_inr <= 0),
+  );
   const canApprovePlan = Boolean(
     approval &&
       !refinement?.isViewingHistoricalRevision &&
       latestPlan.status === "draft" &&
       Boolean(latestPlan.allocation) &&
       latestPlan.allocation?.optimizer_status !== "infeasible" &&
+      !hasEmptyAllocation &&
       plan.plan_id === latestPlan.plan_id,
   );
   const isApproveDialogOpen = Boolean(
@@ -317,6 +325,13 @@ export function CampaignWorkspace({
           onEnterCompareMode={refinement?.onToggleCompareMode}
           canApprovePlan={canApprovePlan}
           approveDisabled={Boolean(!approval?.integrationAvailable)}
+          emptyAllocationBlocked={Boolean(
+            plan.status === "draft" &&
+              !refinement?.isViewingHistoricalRevision &&
+              plan.plan_id === latestPlan.plan_id &&
+              hasEmptyAllocation,
+          )}
+          allEngagementPredictionsMissing={predictionModel.all_engagement_predictions_missing}
           onOpenApproveDialog={handleOpenApproveDialog}
           isMutating={isMutating}
         />
@@ -460,6 +475,33 @@ export function CampaignWorkspace({
           Specialist assessment ({specialistModel.total_recommendations})
         </a>
       </nav>
+
+      {isCurrentViewEmptyAllocation && allocation ? (
+        <Alert
+          variant="review"
+          icon={
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-review-accent" aria-hidden="true" />
+          }
+          title={`No creator posts could be allocated (optimizer status: ${allocation.optimizer_status})`}
+          description={
+            allocation.objective_used === "maximize_engagement" &&
+            !plan.metadata.ml_is_mock
+              ? "The optimizer reached an optimal zero-spend solution because the current views-only ML model returns null predicted engagement rates under the maximize engagement objective. Approval is disabled; refine the budget or ask to switch objective to views."
+              : "No eligible creator post fits the current budget and constraints, so allocated spend is ₹0. This is a valid optimizer outcome rather than a solver crash. Approval is disabled; use refinement to increase the budget or relax constraints."
+          }
+        >
+          {refinement ? (
+            <div className="mt-2 text-xs font-medium">
+              <a
+                href="#refine-section"
+                className={cn("rounded-[var(--radius-sm)] text-review-text underline", FOCUS_RING_CLASS)}
+              >
+                Adjust budget or constraints in Refine your campaign
+              </a>
+            </div>
+          ) : null}
+        </Alert>
+      ) : null}
 
       {hasDisagreementOrReview ? (
         <Alert

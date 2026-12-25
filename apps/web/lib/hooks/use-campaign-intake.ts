@@ -100,6 +100,8 @@ export interface RefinementActivityItem {
   headline?: string;
   detailMessage?: string;
   requestId?: string;
+  llmProvider?: string;
+  llmIsMock?: boolean;
   createdAt: string;
 }
 
@@ -1151,6 +1153,8 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
         stagedConstraints: stagedSnapshot,
         status: "applied",
         headline: revised.plan_explanation?.headline,
+        llmProvider: revised.metadata.llm_provider,
+        llmIsMock: revised.metadata.llm_is_mock,
       });
     } catch {
       if (seq !== refineSeqRef.current || controller.signal.aborted) {
@@ -1278,6 +1282,8 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
           stagedConstraints: EMPTY_STAGED_CONSTRAINTS,
           status: "applied",
           headline: nextPlan.plan_explanation?.headline,
+          llmProvider: nextPlan.metadata.llm_provider,
+          llmIsMock: nextPlan.metadata.llm_is_mock,
           createdAt: new Date().toISOString(),
         },
         ...prev,
@@ -1358,11 +1364,18 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
         return false;
       }
 
-      if (!targetPlan.allocation || targetPlan.allocation.optimizer_status === "infeasible") {
+      if (
+        !targetPlan.allocation ||
+        targetPlan.allocation.optimizer_status === "infeasible" ||
+        targetPlan.allocation.allocations.length === 0 ||
+        targetPlan.allocation.total_spend_inr <= 0
+      ) {
         setApprovalError({
-          message: targetPlan.allocation
-            ? "Infeasible campaign plans cannot be approved."
-            : "Campaign plans without an allocation cannot be approved.",
+          message: !targetPlan.allocation
+            ? "Campaign plans without an allocation cannot be approved."
+            : targetPlan.allocation.optimizer_status === "infeasible"
+              ? "Infeasible campaign plans cannot be approved."
+              : "Plans with zero allocated creator posts cannot be approved. Refine the budget or constraints first.",
         });
         return false;
       }

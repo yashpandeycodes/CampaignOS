@@ -21,6 +21,7 @@ import type {
   RefinementErrorState,
   StagedCreatorConstraints,
 } from "@/lib/hooks/use-campaign-intake";
+import { isFallbackIdentifier } from "@/lib/provenance";
 import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
 import type { CampaignPlanResponse, CreatorProfile } from "@/types/contracts";
 
@@ -590,6 +591,13 @@ export function RefinementComposer({
                                     ? "Clarification needed"
                                     : "Failed"}
                               </Badge>
+                              {item.status === "applied" &&
+                              item.llmIsMock &&
+                              isFallbackIdentifier(item.llmProvider) ? (
+                                <Badge variant="review" size="sm">
+                                  Mock fallback
+                                </Badge>
+                              ) : null}
                               {revIdx >= 0 && onSelectRevisionIndex ? (
                                 <button
                                   type="button"

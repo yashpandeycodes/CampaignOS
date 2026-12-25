@@ -291,7 +291,13 @@ function resolveLineageLabel(
 
 function effectiveScenarioCpv(plan: CampaignPlanResponse): number | null {
   const alloc = plan.allocation;
-  if (!alloc || alloc.expected_cpv_inr === null || alloc.expected_cpv_inr === undefined) {
+  if (
+    !alloc ||
+    alloc.allocations.length === 0 ||
+    alloc.total_spend_inr <= 0 ||
+    alloc.expected_cpv_inr === null ||
+    alloc.expected_cpv_inr === undefined
+  ) {
     return null;
   }
   const { low, p50, high } = alloc.scenario_views_estimate;

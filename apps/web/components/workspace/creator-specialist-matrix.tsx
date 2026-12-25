@@ -94,7 +94,7 @@ function SpecialistCell({
         <Badge variant={verdictMeta.variant} size="sm" title={`Raw verdict: ${primary.verdict}`}>
           {verdictMeta.label}
         </Badge>
-        <Badge variant="neutral" size="sm">
+        <Badge variant={primary.confidence_level === "low" ? "review" : "neutral"} size="sm">
           {formatConfidenceLevel(primary.confidence_level)}
         </Badge>
         {recs.length > 1 ? (
