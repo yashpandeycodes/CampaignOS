@@ -118,11 +118,33 @@ export interface ModelMetadataArtifact {
   };
 }
 
+export interface LlmBaselineRegressionMetrics extends EvaluationRegressionMetrics {
+  n_rows: number;
+}
+
+export interface LlmBaselineResultsArtifact {
+  model: string;
+  dataset_fingerprint: string;
+  split: "test";
+  total_test_rows: number;
+  requested_rows: number;
+  evaluated_rows: number;
+  failed_rows: number;
+  sampling: string;
+  features_provided: string[];
+  creator_names_sent: boolean;
+  llm_baseline_metrics: LlmBaselineRegressionMetrics;
+  same_subset_recent_mean_baseline: LlmBaselineRegressionMetrics;
+  same_subset_recent_median_baseline: LlmBaselineRegressionMetrics;
+  disclaimer: string;
+}
+
 export interface EvaluationArtifactBundle {
   evaluationMetrics: unknown;
   backtestReport?: unknown;
   modelMetadata: unknown;
   splitManifest: unknown;
+  llmBaselineResults?: unknown;
 }
 
 export type EvaluationValidationCode =
@@ -146,12 +168,18 @@ export type ValidatedBacktestState =
   | { status: "missing"; reason: string }
   | { status: "invalid"; reason: string; issues: EvaluationValidationIssue[] };
 
+export type ValidatedLlmBaselineState =
+  | { status: "ready"; report: LlmBaselineResultsArtifact; sourceLabel: string }
+  | { status: "missing"; reason: string }
+  | { status: "invalid"; reason: string; issues: EvaluationValidationIssue[] };
+
 export interface ValidatedEvaluationBundle {
   ok: true;
   evaluationMetrics: EvaluationMetricsArtifact;
   modelMetadata: ModelMetadataArtifact;
   splitManifest: SplitManifestArtifact;
   backtest: ValidatedBacktestState;
+  llmBaseline: ValidatedLlmBaselineState;
   derivedModelDataCutoffUtc: string;
   totalPosts: number;
   warnings: string[];
@@ -160,6 +188,7 @@ export interface ValidatedEvaluationBundle {
     modelMetadata: string;
     splitManifest: string;
     backtestReport: string;
+    llmBaselineResults: string;
   };
 }
 
@@ -188,13 +217,75 @@ export interface CreatorAlignmentStatus {
   auditNote: string;
 }
 
-export interface LlmBaselineStatus {
-  available: false;
-  statusLabel: "LLM baseline evaluation unavailable";
-  reason: string;
-  pendingHandoff: string;
-  note: string;
-}
+export type LlmBaselineStatus =
+  | {
+      status: "ready";
+      available: true;
+      statusLabel: string;
+      sourceLabel: string;
+      model: string;
+      datasetFingerprint: string;
+      split: "test";
+      totalTestRows: number;
+      requestedRows: number;
+      evaluatedRows: number;
+      failedRows: number;
+      completionRatePct: number;
+      sampleShareOfTestPct: number;
+      sampling: string;
+      featuresProvided: string[];
+      creatorNamesSent: boolean;
+      disclaimer: string;
+      rawLlmMetrics: LlmBaselineRegressionMetrics;
+      rawRecentMeanMetrics: LlmBaselineRegressionMetrics;
+      rawRecentMedianMetrics: LlmBaselineRegressionMetrics;
+      maeBars: Array<{
+        id: "llm" | "recent_median" | "recent_mean";
+        label: string;
+        role: "model" | "baseline";
+        value: number | null;
+        formattedValue: string;
+        widthPct: number;
+        isLowest: boolean;
+      }>;
+      rmseBars: Array<{
+        id: "llm" | "recent_median" | "recent_mean";
+        label: string;
+        role: "model" | "baseline";
+        value: number | null;
+        formattedValue: string;
+        widthPct: number;
+        isLowest: boolean;
+      }>;
+      wapeBars: Array<{
+        id: "llm" | "recent_median" | "recent_mean";
+        label: string;
+        role: "model" | "baseline";
+        value: number | null;
+        formattedValue: string;
+        widthPct: number;
+        isLowest: boolean;
+      }>;
+      comparisonSummary: string;
+      comparisonBadge: string;
+      llmLowestAcrossAll: boolean;
+      runtimeBoundaryNote: string;
+    }
+  | {
+      status: "missing";
+      available: false;
+      statusLabel: "LLM baseline evaluation unavailable";
+      reason: string;
+      note: string;
+    }
+  | {
+      status: "invalid";
+      available: false;
+      statusLabel: "LLM baseline evaluation invalid";
+      reason: string;
+      issues: EvaluationValidationIssue[];
+      note: string;
+    };
 
 export interface RuntimeEvaluationContext {
   backendAvailable: boolean;

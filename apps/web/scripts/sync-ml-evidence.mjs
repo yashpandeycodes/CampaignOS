@@ -27,6 +27,10 @@ const ALLOWLISTED_ARTIFACTS = [
     targetName: "split_manifest.json",
     relativeSource: path.join("data", "processed", "split_manifest.json"),
   },
+  {
+    targetName: "llm_baseline_results.json",
+    relativeSource: path.join("reports", "llm_baseline_results.json"),
+  },
 ];
 
 const checkOnly = process.argv.includes("--check");
@@ -45,6 +49,7 @@ for (const entry of ALLOWLISTED_ARTIFACTS) {
 
 if (checkOnly) {
   const mismatches = [];
+  const allowedNames = new Set(ALLOWLISTED_ARTIFACTS.map((entry) => entry.targetName));
 
   for (const entry of ALLOWLISTED_ARTIFACTS) {
     const srcPath = path.resolve(REPO_ROOT, entry.relativeSource);
@@ -53,12 +58,34 @@ if (checkOnly) {
       mismatches.push(`Missing synced evaluation file: ${entry.targetName}`);
       continue;
     }
-    const srcHash = sha256(fs.readFileSync(srcPath));
-    const dstHash = sha256(fs.readFileSync(dstPath));
+    const srcBuffer = fs.readFileSync(srcPath);
+    const dstBuffer = fs.readFileSync(dstPath);
+    try {
+      JSON.parse(srcBuffer.toString("utf-8"));
+    } catch {
+      mismatches.push(`Invalid JSON in upstream evaluation file: ${entry.relativeSource}`);
+      continue;
+    }
+    try {
+      JSON.parse(dstBuffer.toString("utf-8"));
+    } catch {
+      mismatches.push(`Invalid JSON in synced evaluation file: ${entry.targetName}`);
+      continue;
+    }
+    const srcHash = sha256(srcBuffer);
+    const dstHash = sha256(dstBuffer);
     if (srcHash !== dstHash) {
       mismatches.push(
         `Hash mismatch for ${entry.targetName} (source=${srcHash.slice(0, 12)}, target=${dstHash.slice(0, 12)})`,
       );
+    }
+  }
+
+  if (fs.existsSync(TARGET_DIR)) {
+    for (const existing of fs.readdirSync(TARGET_DIR)) {
+      if (!allowedNames.has(existing)) {
+        mismatches.push(`Unexpected extra file in data/ml-evidence/: ${existing}`);
+      }
     }
   }
 
