@@ -52,6 +52,14 @@
 | `refinePlan` | `POST /api/v1/plans/{plan_id}/refine` | `validatePlanRefineRequest` | `validateCampaignPlanResponse` |
 | `approvePlan` | `POST /api/v1/plans/{plan_id}/approve` | `validatePlanApproveRequest` | `validateCampaignPlanResponse` |
 
+### Offline Evaluation Artifacts (`lib/validation/evaluation-validator.ts` & `lib/evaluation-adapter.ts`)
+- No evaluation HTTP endpoint exists in `backend/app/main.py` (`backend/app/services/evaluation.py` is Python-only).
+- Synchronized allowlist via `scripts/sync-ml-evidence.mjs` (`npm run evidence:sync` / `npm run evidence:verify`):
+  - `artifacts/ml/evaluation_metrics.json` → `data/ml-evidence/evaluation_metrics.json`
+  - `artifacts/ml/backtest_report.json` → `data/ml-evidence/backtest_report.json`
+  - `artifacts/ml/model_metadata.json` → `data/ml-evidence/model_metadata.json`
+  - `data/processed/split_manifest.json` → `data/ml-evidence/split_manifest.json`
+
 ### Not Exposed in Product Services
 - `POST /api/v1/ml/predict` — Internal/debug endpoint (`backend/app/api/ml_debug.py`). Frontend receives predictions via `CampaignPlanResponse` (`allocation` and `agent_recommendations`), though `MLPredictionRequest`/`MLPredictionResponse` types and validators are included for contract parity.
 
@@ -87,6 +95,11 @@
     - `PlannerService.approve_plan` (`backend/app/services/planner.py:577-612`) validates `status === "draft"`, explicitly deletes/discards `approved_by` and `approval_note` (`del request`), updates the **same** `plan_id` in place (`status: "approved"`, `approved_at`), and does not require `schema_version` in `PlanApproveRequest`.
     - Duplicate `POST /approve` or `POST /refine` on an approved plan returns `409 INVALID_STATE`.
     - Frontend sends `{}` strictly on the latest valid non-infeasible draft, surfaces no unpersisted approval form inputs, blocks blind retry after uncertain transport errors behind `"Check saved status"` (`GET /api/v1/plans/{plan_id}`), and preserves historical session drafts and provenance labels verbatim.
+12. **Phase 9 — ML Evaluation Artifact Provenance & Missing Baselines:**
+    - Held-out regression/calibration `wape` and `coverage` values in `artifacts/ml/evaluation_metrics.json` and `backtest_report.json` are `0..1` decimal rates (`0.728379`, `0.7588`), formatted as percentages without coercing missing values to `0`.
+    - Simulated backtest CPV (`0.0116`, `0.0149`) requires 4-decimal formatting (`formatNullableCpvInr(val, 4)`) so distinct values do not collide at `₹0.01`.
+    - `model_metadata.json` omits explicit `model_data_cutoff` / `artifact_created_at`; frontend derives `2018-04-22T23:59:59+00:00` chronologically across `train`/`validation`/`calibration` and rejects chronological overlap.
+    - No LLM-only forecasting baseline or follower-first backtest baseline exists in authoritative artifacts (`CREATOR_ALIGNMENT.md` also documents `0 / 7` catalog ID match against `1,969` historical channel-title IDs at cutoff `2018-04-22`); frontend surfaces these explicitly as unavailable/pending without fabrication.
 
 ---
 

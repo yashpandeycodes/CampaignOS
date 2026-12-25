@@ -1,9 +1,11 @@
 "use client";
 
+import { ArrowUpRight } from "lucide-react";
 import { ContextPanel } from "@/components/layout";
 import { Badge, Divider } from "@/components/ui";
 import { formatIsoDate, formatObjectiveLabel } from "@/lib/formatters";
 import type { RefinementActivityItem } from "@/lib/hooks/use-campaign-intake";
+import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
 import type { CampaignPlanResponse } from "@/types/contracts";
 
 export interface DecisionContextPanelProps {
@@ -12,6 +14,7 @@ export interface DecisionContextPanelProps {
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   refinementActivities?: readonly RefinementActivityItem[];
+  onOpenModelEvaluation?: () => void;
 }
 
 export function DecisionContextPanel({
@@ -20,6 +23,7 @@ export function DecisionContextPanel({
   collapsed,
   onCollapsedChange,
   refinementActivities = [],
+  onOpenModelEvaluation,
 }: DecisionContextPanelProps) {
   const { interpreted_goal: interpretedGoal, allocation, metadata } = plan;
 
@@ -149,6 +153,19 @@ export function DecisionContextPanel({
               </dd>
             </div>
           </dl>
+          {onOpenModelEvaluation ? (
+            <button
+              type="button"
+              onClick={onOpenModelEvaluation}
+              className={cn(
+                "mt-2 inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] text-[11px] font-medium text-accent-hover hover:underline",
+                FOCUS_RING_CLASS,
+              )}
+            >
+              <span>View benchmark &amp; calibration</span>
+              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+            </button>
+          ) : null}
         </section>
 
         {refinementActivities.length > 0 ? (
