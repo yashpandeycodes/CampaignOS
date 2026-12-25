@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import uuid
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from fastapi.responses import JSONResponse
 from backend.app.api import creators, health, ml_debug, plans
 from backend.app.schemas.common import SCHEMA_VERSION
 from backend.app.schemas.errors import DomainError, ErrorBody, ErrorResponse
+from backend.app.services.gemini_client import build_gemini_llm_client
 from backend.app.services.llm_client import GroundedLLMClient, LLMClientProtocol, MockLLMClient
 from backend.app.services.ml_client import MLClientProtocol, MockMLClient, RealMLClient
 from backend.app.services.optimizer import OrToolsBudgetOptimizer
@@ -24,6 +26,22 @@ from backend.app.storage.sqlite_store import SQLiteStore
 DEFAULT_CREATORS_PATH = (
     Path(__file__).resolve().parents[2] / "data" / "simulated" / "creators.json"
 )
+DEFAULT_ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
+
+
+def _load_dotenv_file(env_path: Path) -> None:
+    """Minimal stdlib .env loader (setdefault so explicit env vars always win)."""
+    if not env_path.is_file():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key:
+            os.environ.setdefault(key, value)
 
 
 def _request_id(request: Request) -> str:
@@ -35,7 +53,11 @@ def create_app(
     ml_client: MLClientProtocol | None = None,
     llm_client: LLMClientProtocol | None = None,
     db_path: Path | str | None = None,
+    load_dotenv: bool = False,
 ) -> FastAPI:
+    if load_dotenv:
+        _load_dotenv_file(DEFAULT_ENV_PATH)
+
     app = FastAPI(
         title="CampaignOS Backend API",
         version=SCHEMA_VERSION,
@@ -68,11 +90,12 @@ def create_app(
     if llm_client is None:
         llm_mode = os.getenv("CAMPAIGNOS_LLM_PROVIDER", "mock").lower()
         allow_llm_fallback = os.getenv("CAMPAIGNOS_LLM_ALLOW_MOCK_FALLBACK", "false").lower() == "true"
-        llm_client = (
-            GroundedLLMClient(allow_mock_fallback=allow_llm_fallback)
-            if llm_mode in ("grounded", "member4")
-            else MockLLMClient()
-        )
+        if llm_mode == "gemini":
+            llm_client = build_gemini_llm_client(allow_mock_fallback=allow_llm_fallback)
+        elif llm_mode in ("grounded", "member4"):
+            llm_client = GroundedLLMClient(allow_mock_fallback=allow_llm_fallback)
+        else:
+            llm_client = MockLLMClient()
     optimizer = OrToolsBudgetOptimizer()
     planner = PlannerService(
         store=store,
@@ -158,4 +181,4 @@ def create_app(
     return app
 
 
-app = create_app()
+app = create_app(load_dotenv=("pytest" not in sys.modules))
