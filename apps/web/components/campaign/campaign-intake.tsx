@@ -265,6 +265,7 @@ export function CampaignIntake({
             originalBrief={intake.brief}
             collapsed={contextCollapsed}
             onCollapsedChange={setContextCollapsed}
+            refinementActivities={intake.refinementActivities}
           />
         ) : undefined
       }
@@ -295,6 +296,34 @@ export function CampaignIntake({
             onVerifyPlan={intake.verifySavedPlan}
             onEditBrief={handleEditBrief}
             onStartNewBrief={handleStartNewBrief}
+            refinement={{
+              latestPlan: intake.latestPlan ?? intake.plan,
+              revisions: intake.revisions,
+              activeRevisionIndex: intake.activeRevisionIndex,
+              isViewingHistoricalRevision: intake.isViewingHistoricalRevision,
+              onSelectRevisionIndex: intake.selectRevisionIndex,
+              instruction: intake.refinementInstruction,
+              onInstructionChange: intake.updateRefinementInstruction,
+              onPopulateSuggestion: intake.populateRefinementSuggestion,
+              stagedConstraints: intake.stagedConstraints,
+              onTogglePinCreator: intake.togglePinCreator,
+              onToggleExcludeCreator: intake.toggleExcludeCreator,
+              onClearStagedConstraints: intake.clearStagedConstraints,
+              validationError: intake.refinementValidationError,
+              submitError: intake.refinementError,
+              isSubmitting: intake.isRefining,
+              integrationAvailable: intake.isBackendAvailable,
+              onSubmit: intake.submitRefinement,
+              pendingClarification: intake.refinementClarification,
+              clarificationAnswers: intake.refinementClarifyAnswers,
+              clarificationValidationErrors: intake.refinementClarifyValidationErrors,
+              isSubmittingClarification: intake.isSubmittingRefinementClarification,
+              clarificationError: intake.refinementClarifyError,
+              onClarificationAnswerChange: intake.updateRefinementClarifyAnswer,
+              onSubmitClarification: intake.submitRefinementClarification,
+              onDismissClarification: intake.dismissRefinementClarification,
+              activities: intake.refinementActivities,
+            }}
           />
         ) : showClarification && intake.plan ? (
           <ClarificationPanel

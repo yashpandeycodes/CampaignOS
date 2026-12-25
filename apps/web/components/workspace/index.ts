@@ -32,11 +32,22 @@ export {
   DecisionContextPanel,
   type DecisionContextPanelProps,
 } from "./decision-context-panel";
-export { DecisionOverview, type DecisionOverviewProps } from "./decision-overview";
+export {
+  DecisionOverview,
+  type DecisionOverviewProps,
+} from "./decision-overview";
+export {
+  PlanRevisionStrip,
+  type PlanRevisionStripProps,
+} from "./plan-revision-strip";
 export {
   PredictionDetailsDrawer,
   type PredictionDetailsDrawerProps,
 } from "./prediction-details-drawer";
+export {
+  RefinementComposer,
+  type RefinementComposerProps,
+} from "./refinement-composer";
 export {
   SpecialistAgentsSummary,
   type SpecialistAgentsSummaryProps,

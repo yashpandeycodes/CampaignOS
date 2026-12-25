@@ -8,6 +8,7 @@ import {
   clarifyPlan as defaultClarifyPlan,
   createPlan as defaultCreatePlan,
   getPlan as defaultGetPlan,
+  refinePlan as defaultRefinePlan,
 } from "@/lib/services/plan-service";
 import type { ApiError, ApiRequestOptions, ApiResult } from "@/types/api";
 import {
@@ -19,6 +20,7 @@ import {
   type CreatorProfile,
   type HealthResponse,
   type PlanClarifyRequest,
+  type PlanRefineRequest,
 } from "@/types/contracts";
 
 export type HealthStatus =
@@ -57,6 +59,11 @@ export interface IntakeServices {
     planId: string,
     options?: Omit<ApiRequestOptions, "method" | "body">,
   ) => Promise<ApiResult<CampaignPlanResponse>>;
+  refinePlan: (
+    planId: string,
+    payload: PlanRefineRequest,
+    options?: Omit<ApiRequestOptions, "method" | "body">,
+  ) => Promise<ApiResult<CampaignPlanResponse>>;
   isConfigured: () => boolean;
 }
 
@@ -66,8 +73,32 @@ const DEFAULT_SERVICES: IntakeServices = {
   createPlan: (payload, options) => defaultCreatePlan(payload, options),
   clarifyPlan: (planId, payload, options) => defaultClarifyPlan(planId, payload, options),
   getPlan: (planId, options) => defaultGetPlan(planId, options),
+  refinePlan: (planId, payload, options) => defaultRefinePlan(planId, payload, options),
   isConfigured: () => isApiConfigured(),
 };
+
+export interface StagedCreatorConstraints {
+  pinnedIds: string[];
+  excludedIds: string[];
+}
+
+export interface RefinementActivityItem {
+  id: string;
+  sourcePlanId: string;
+  resultPlanId: string | null;
+  instructionText: string;
+  stagedConstraints: StagedCreatorConstraints;
+  status: "applied" | "needs_clarification" | "error";
+  headline?: string;
+  detailMessage?: string;
+  requestId?: string;
+  createdAt: string;
+}
+
+export interface RefinementErrorState {
+  message: string;
+  requestId?: string;
+}
 
 export interface IntakeErrorState {
   origin: "brief" | "clarification";
@@ -201,6 +232,43 @@ function buildClarifyPayload(
   return payload;
 }
 
+function buildRefinePayload(
+  instruction: string,
+  staged: StagedCreatorConstraints,
+): PlanRefineRequest {
+  const trimmed = instruction.trim();
+  const hasStaged = staged.pinnedIds.length > 0 || staged.excludedIds.length > 0;
+
+  if (!hasStaged) {
+    return { instruction_text: trimmed };
+  }
+
+  let effectiveInstruction = trimmed;
+  if (effectiveInstruction.length === 0) {
+    const parts: string[] = [];
+    if (staged.excludedIds.length > 0) {
+      parts.push(`Exclude ${staged.excludedIds.join(", ")}`);
+    }
+    if (staged.pinnedIds.length > 0) {
+      parts.push(`Keep ${staged.pinnedIds.join(", ")}`);
+    }
+    effectiveInstruction = parts.join("; ");
+  }
+
+  return {
+    instruction_text: effectiveInstruction,
+    parsed_overrides: {
+      excluded_creator_ids: [...staged.excludedIds],
+      pinned_creator_ids: [...staged.pinnedIds],
+    },
+  };
+}
+
+const EMPTY_STAGED_CONSTRAINTS: StagedCreatorConstraints = {
+  pinnedIds: [],
+  excludedIds: [],
+};
+
 export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
   const resolvedServices: IntakeServices = {
     ...DEFAULT_SERVICES,
@@ -235,10 +303,40 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
   const [brief, setBrief] = useState(options.initialBrief ?? "");
   const [selectedExampleId, setSelectedExampleId] = useState<string | null>(null);
   const [plan, setPlan] = useState<CampaignPlanResponse | null>(options.initialPlan ?? null);
+  const [revisions, setRevisions] = useState<CampaignPlanResponse[]>(() =>
+    options.initialPlan &&
+    (options.initialPlan.status === "draft" || options.initialPlan.status === "approved")
+      ? [options.initialPlan]
+      : [],
+  );
+  const [activeRevisionIndex, setActiveRevisionIndex] = useState<number>(0);
+
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [briefValidationError, setBriefValidationError] = useState<string | null>(null);
   const [answerValidationErrors, setAnswerValidationErrors] = useState<Record<string, string>>({});
   const [errorState, setErrorState] = useState<IntakeErrorState | null>(null);
+
+  // Phase 7 refinement state (kept scoped to active workspace session)
+  const [refinementInstruction, setRefinementInstruction] = useState("");
+  const [stagedConstraints, setStagedConstraints] = useState<StagedCreatorConstraints>(
+    EMPTY_STAGED_CONSTRAINTS,
+  );
+  const [refinementValidationError, setRefinementValidationError] = useState<string | null>(null);
+  const [isRefining, setIsRefining] = useState(false);
+  const [refinementError, setRefinementError] = useState<RefinementErrorState | null>(null);
+  const [refinementClarification, setRefinementClarification] =
+    useState<CampaignPlanResponse | null>(null);
+  const [refinementClarifyAnswers, setRefinementClarifyAnswers] = useState<Record<string, string>>(
+    {},
+  );
+  const [refinementClarifyValidationErrors, setRefinementClarifyValidationErrors] = useState<
+    Record<string, string>
+  >({});
+  const [isSubmittingRefinementClarification, setIsSubmittingRefinementClarification] =
+    useState(false);
+  const [refinementClarifyError, setRefinementClarifyError] =
+    useState<RefinementErrorState | null>(null);
+  const [refinementActivities, setRefinementActivities] = useState<RefinementActivityItem[]>([]);
 
   const [verifyStatus, setVerifyStatus] = useState<DraftVerificationStatus>("idle");
   const [verifyError, setVerifyError] = useState<string | null>(null);
@@ -255,6 +353,10 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
   const planSeqRef = useRef(0);
   const planAbortRef = useRef<AbortController | null>(null);
   const inFlightRef = useRef(false);
+
+  const refineSeqRef = useRef(0);
+  const refineAbortRef = useRef<AbortController | null>(null);
+  const refineInFlightRef = useRef(false);
 
   const verifySeqRef = useRef(0);
   const verifyAbortRef = useRef<AbortController | null>(null);
@@ -348,6 +450,37 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     setHealthError(outcome.error ?? null);
   }, [fetchHealthOutcome, options.integrationAvailableOverride]);
 
+  const loadCreatorProfiles = useCallback(async () => {
+    if (
+      creatorsLoadedRef.current ||
+      options.integrationAvailableOverride === false ||
+      !servicesRef.current.isConfigured()
+    ) {
+      return;
+    }
+
+    creatorsAbortRef.current?.abort();
+    const controller = new AbortController();
+    creatorsAbortRef.current = controller;
+
+    try {
+      const result = await servicesRef.current.listCreators(undefined, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted || !result.ok) {
+        return;
+      }
+      const nextMap: Record<string, CreatorProfile> = {};
+      for (const creator of result.data.creators) {
+        nextMap[creator.creator_id] = creator;
+      }
+      creatorsLoadedRef.current = true;
+      setCreatorsById(nextMap);
+    } catch {
+      // Non-blocking optional catalog enrichment; workspace degrades cleanly without it.
+    }
+  }, [options.integrationAvailableOverride]);
+
   useEffect(() => {
     if (options.integrationAvailableOverride === false || !servicesRef.current.isConfigured()) {
       return;
@@ -364,19 +497,33 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
       setHealth(outcome.health ?? null);
       setHealthStatus(outcome.status);
       setHealthError(outcome.error ?? null);
+      if (
+        outcome.status === "available" &&
+        (options.initialPlan?.status === "draft" || options.initialPlan?.status === "approved")
+      ) {
+        void loadCreatorProfiles();
+      }
     });
 
     return () => {
       healthSeqRef.current += 1;
       planSeqRef.current += 1;
+      refineSeqRef.current += 1;
       verifySeqRef.current += 1;
       healthAbortRef.current?.abort();
       planAbortRef.current?.abort();
+      refineAbortRef.current?.abort();
       verifyAbortRef.current?.abort();
       creatorsAbortRef.current?.abort();
       inFlightRef.current = false;
+      refineInFlightRef.current = false;
     };
-  }, [fetchHealthOutcome, options.integrationAvailableOverride]);
+  }, [
+    fetchHealthOutcome,
+    loadCreatorProfiles,
+    options.initialPlan?.status,
+    options.integrationAvailableOverride,
+  ]);
 
   const updateBrief = useCallback((nextValue: string) => {
     setBrief(nextValue);
@@ -412,37 +559,6 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     setErrorState((prev) => (prev?.origin === "clarification" ? null : prev));
   }, []);
 
-  const loadCreatorProfiles = useCallback(async () => {
-    if (
-      creatorsLoadedRef.current ||
-      options.integrationAvailableOverride === false ||
-      !servicesRef.current.isConfigured()
-    ) {
-      return;
-    }
-
-    creatorsAbortRef.current?.abort();
-    const controller = new AbortController();
-    creatorsAbortRef.current = controller;
-
-    try {
-      const result = await servicesRef.current.listCreators(undefined, {
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted || !result.ok) {
-        return;
-      }
-      const nextMap: Record<string, CreatorProfile> = {};
-      for (const creator of result.data.creators) {
-        nextMap[creator.creator_id] = creator;
-      }
-      creatorsLoadedRef.current = true;
-      setCreatorsById(nextMap);
-    } catch {
-      // Non-blocking optional catalog enrichment; workspace degrades cleanly without it.
-    }
-  }, [options.integrationAvailableOverride]);
-
   const applyPlanResponse = useCallback(
     (responsePlan: CampaignPlanResponse, origin: "brief" | "clarification") => {
       if (responsePlan.status === "needs_clarification") {
@@ -456,6 +572,8 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
           return;
         }
         setPlan(responsePlan);
+        setRevisions([]);
+        setActiveRevisionIndex(0);
         setAnswers({});
         setAnswerValidationErrors({});
         setErrorState(null);
@@ -465,6 +583,17 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
       }
 
       setPlan(responsePlan);
+      setRevisions([responsePlan]);
+      setActiveRevisionIndex(0);
+      setRefinementInstruction("");
+      setStagedConstraints(EMPTY_STAGED_CONSTRAINTS);
+      setRefinementValidationError(null);
+      setRefinementError(null);
+      setRefinementClarification(null);
+      setRefinementClarifyAnswers({});
+      setRefinementClarifyValidationErrors({});
+      setRefinementClarifyError(null);
+      setRefinementActivities([]);
       setAnswers({});
       setAnswerValidationErrors({});
       setErrorState(null);
@@ -640,7 +769,11 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     setVerifyError(null);
 
     try {
-      const result = await servicesRef.current.getPlan(plan.plan_id, {
+      const targetPlan = revisions[activeRevisionIndex] ?? plan;
+      if (!targetPlan) {
+        return;
+      }
+      const result = await servicesRef.current.getPlan(targetPlan.plan_id, {
         signal: controller.signal,
       });
 
@@ -662,7 +795,10 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
         return;
       }
 
-      setPlan(result.data);
+      setRevisions((prev) =>
+        prev.map((rev) => (rev.plan_id === result.data.plan_id ? result.data : rev)),
+      );
+      setPlan((prev) => (prev?.plan_id === result.data.plan_id ? result.data : prev));
       setVerifyStatus("verified");
       setVerifyError(null);
     } catch {
@@ -672,7 +808,388 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
       setVerifyStatus("error");
       setVerifyError("Unable to retrieve the saved plan right now.");
     }
-  }, [plan, verifyStatus]);
+  }, [activeRevisionIndex, plan, revisions, verifyStatus]);
+
+  // --- Phase 7 Refinement Controls ---
+
+  const updateRefinementInstruction = useCallback((nextValue: string) => {
+    setRefinementInstruction(nextValue);
+    setRefinementValidationError(null);
+    setRefinementError(null);
+  }, []);
+
+  const populateRefinementSuggestion = useCallback((suggestion: string) => {
+    setRefinementInstruction(suggestion);
+    setRefinementValidationError(null);
+    setRefinementError(null);
+  }, []);
+
+  const togglePinCreator = useCallback((creatorId: string) => {
+    setRefinementValidationError(null);
+    setRefinementError(null);
+    setStagedConstraints((prev) => {
+      const alreadyPinned = prev.pinnedIds.includes(creatorId);
+      return {
+        pinnedIds: alreadyPinned
+          ? prev.pinnedIds.filter((id) => id !== creatorId)
+          : [...prev.pinnedIds, creatorId],
+        excludedIds: prev.excludedIds.filter((id) => id !== creatorId),
+      };
+    });
+  }, []);
+
+  const toggleExcludeCreator = useCallback((creatorId: string) => {
+    setRefinementValidationError(null);
+    setRefinementError(null);
+    setStagedConstraints((prev) => {
+      const alreadyExcluded = prev.excludedIds.includes(creatorId);
+      return {
+        pinnedIds: prev.pinnedIds.filter((id) => id !== creatorId),
+        excludedIds: alreadyExcluded
+          ? prev.excludedIds.filter((id) => id !== creatorId)
+          : [...prev.excludedIds, creatorId],
+      };
+    });
+  }, []);
+
+  const clearStagedConstraints = useCallback(() => {
+    setStagedConstraints(EMPTY_STAGED_CONSTRAINTS);
+    setRefinementValidationError(null);
+    setRefinementError(null);
+  }, []);
+
+  const selectRevisionIndex = useCallback(
+    (index: number) => {
+      if (index < 0 || index >= revisions.length) {
+        return;
+      }
+      verifySeqRef.current += 1;
+      verifyAbortRef.current?.abort();
+      setActiveRevisionIndex(index);
+      setVerifyStatus("idle");
+      setVerifyError(null);
+    },
+    [revisions.length],
+  );
+
+  const dismissRefinementClarification = useCallback(() => {
+    setRefinementClarification(null);
+    setRefinementClarifyAnswers({});
+    setRefinementClarifyValidationErrors({});
+    setRefinementClarifyError(null);
+  }, []);
+
+  const updateRefinementClarifyAnswer = useCallback((questionId: string, nextValue: string) => {
+    setRefinementClarifyAnswers((prev) => ({ ...prev, [questionId]: nextValue }));
+    setRefinementClarifyValidationErrors((prev) => {
+      if (!(questionId in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[questionId];
+      return next;
+    });
+    setRefinementClarifyError(null);
+  }, []);
+
+  const latestRevision = revisions.length > 0 ? revisions[revisions.length - 1]! : plan;
+
+  const submitRefinement = useCallback(async () => {
+    if (refineInFlightRef.current || !latestRevision) {
+      return;
+    }
+    if (latestRevision.status !== "draft") {
+      setRefinementError({
+        message:
+          latestRevision.status === "approved"
+            ? "Approved plans are locked and cannot be refined."
+            : "This plan cannot be refined in its current state.",
+      });
+      return;
+    }
+
+    const hasStaged =
+      stagedConstraints.pinnedIds.length > 0 || stagedConstraints.excludedIds.length > 0;
+    if (refinementInstruction.trim().length === 0 && !hasStaged) {
+      setRefinementValidationError(
+        "Enter a refinement instruction or stage a creator constraint before updating.",
+      );
+      return;
+    }
+
+    if (healthStatus !== "available") {
+      return;
+    }
+
+    const payload = buildRefinePayload(refinementInstruction, stagedConstraints);
+    const sourcePlanId = latestRevision.plan_id;
+    const sourceCampaignId = latestRevision.campaign_id;
+    const stagedSnapshot: StagedCreatorConstraints = {
+      pinnedIds: [...stagedConstraints.pinnedIds],
+      excludedIds: [...stagedConstraints.excludedIds],
+    };
+
+    refineInFlightRef.current = true;
+    refineAbortRef.current?.abort();
+    const controller = new AbortController();
+    refineAbortRef.current = controller;
+    const seq = ++refineSeqRef.current;
+
+    setIsRefining(true);
+    setRefinementValidationError(null);
+    setRefinementError(null);
+
+    const recordActivity = (item: Omit<RefinementActivityItem, "id" | "createdAt">) => {
+      setRefinementActivities((prev) => [
+        {
+          ...item,
+          id: `ref_${seq}_${prev.length + 1}`,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+    };
+
+    try {
+      const result = await servicesRef.current.refinePlan(sourcePlanId, payload, {
+        signal: controller.signal,
+      });
+
+      if (seq !== refineSeqRef.current || controller.signal.aborted) {
+        return;
+      }
+
+      if (!result.ok) {
+        if (result.error.code === "ABORTED") {
+          return;
+        }
+        const formatted = formatApiErrorForUser(result.error);
+        setRefinementError(formatted);
+        recordActivity({
+          sourcePlanId,
+          resultPlanId: null,
+          instructionText: payload.instruction_text,
+          stagedConstraints: stagedSnapshot,
+          status: "error",
+          detailMessage: formatted.message,
+          requestId: formatted.requestId,
+        });
+        return;
+      }
+
+      const revised = result.data;
+      if (revised.campaign_id !== sourceCampaignId) {
+        const mismatchMsg =
+          "The backend returned a plan from a different campaign; kept the current draft unchanged.";
+        setRefinementError({ message: mismatchMsg });
+        recordActivity({
+          sourcePlanId,
+          resultPlanId: revised.plan_id,
+          instructionText: payload.instruction_text,
+          stagedConstraints: stagedSnapshot,
+          status: "error",
+          detailMessage: mismatchMsg,
+        });
+        return;
+      }
+
+      if (revised.status === "needs_clarification") {
+        if (revised.clarifying_questions.length === 0) {
+          const msg =
+            "The backend requested clarification without providing questions. Please rephrase and try again.";
+          setRefinementError({ message: msg });
+          recordActivity({
+            sourcePlanId,
+            resultPlanId: revised.plan_id,
+            instructionText: payload.instruction_text,
+            stagedConstraints: stagedSnapshot,
+            status: "error",
+            detailMessage: msg,
+          });
+          return;
+        }
+        setRefinementClarification(revised);
+        setRefinementClarifyAnswers({});
+        setRefinementClarifyValidationErrors({});
+        setRefinementClarifyError(null);
+        recordActivity({
+          sourcePlanId,
+          resultPlanId: revised.plan_id,
+          instructionText: payload.instruction_text,
+          stagedConstraints: stagedSnapshot,
+          status: "needs_clarification",
+          detailMessage: revised.clarifying_questions[0]?.question,
+        });
+        return;
+      }
+
+      if (revised.parent_plan_id && revised.parent_plan_id !== sourcePlanId) {
+        const parentMismatchMsg =
+          "The backend returned a revision linked to an unexpected parent plan; kept the current draft unchanged.";
+        setRefinementError({ message: parentMismatchMsg });
+        recordActivity({
+          sourcePlanId,
+          resultPlanId: revised.plan_id,
+          instructionText: payload.instruction_text,
+          stagedConstraints: stagedSnapshot,
+          status: "error",
+          detailMessage: parentMismatchMsg,
+        });
+        return;
+      }
+
+      const nextRevisions = [...(revisions.length > 0 ? revisions : [latestRevision]), revised];
+      setPlan(revised);
+      setRevisions(nextRevisions);
+      setActiveRevisionIndex(nextRevisions.length - 1);
+      setRefinementInstruction("");
+      setStagedConstraints(EMPTY_STAGED_CONSTRAINTS);
+      setRefinementClarification(null);
+      setRefinementClarifyAnswers({});
+      setRefinementClarifyValidationErrors({});
+      setRefinementClarifyError(null);
+      setVerifyStatus("idle");
+      setVerifyError(null);
+      recordActivity({
+        sourcePlanId,
+        resultPlanId: revised.plan_id,
+        instructionText: payload.instruction_text,
+        stagedConstraints: stagedSnapshot,
+        status: "applied",
+        headline: revised.plan_explanation?.headline,
+      });
+    } catch {
+      if (seq !== refineSeqRef.current || controller.signal.aborted) {
+        return;
+      }
+      const msg = "Unable to update the campaign plan right now. Please retry.";
+      setRefinementError({ message: msg });
+      recordActivity({
+        sourcePlanId,
+        resultPlanId: null,
+        instructionText: payload.instruction_text,
+        stagedConstraints: stagedSnapshot,
+        status: "error",
+        detailMessage: msg,
+      });
+    } finally {
+      if (seq === refineSeqRef.current) {
+        refineInFlightRef.current = false;
+        setIsRefining(false);
+      }
+    }
+  }, [healthStatus, latestRevision, refinementInstruction, revisions, stagedConstraints]);
+
+  const submitRefinementClarification = useCallback(async () => {
+    if (refineInFlightRef.current || !refinementClarification) {
+      return;
+    }
+
+    const missingErrors: Record<string, string> = {};
+    for (const q of refinementClarification.clarifying_questions) {
+      if ((refinementClarifyAnswers[q.question_id] ?? "").trim().length === 0) {
+        missingErrors[q.question_id] = "Please select or enter a clarification answer.";
+      }
+    }
+    if (Object.keys(missingErrors).length > 0) {
+      setRefinementClarifyValidationErrors(missingErrors);
+      return;
+    }
+
+    if (healthStatus !== "available") {
+      return;
+    }
+
+    const payload = buildClarifyPayload(refinementClarification, refinementClarifyAnswers);
+    const clarifyPlanId = refinementClarification.plan_id;
+
+    refineInFlightRef.current = true;
+    refineAbortRef.current?.abort();
+    const controller = new AbortController();
+    refineAbortRef.current = controller;
+    const seq = ++refineSeqRef.current;
+
+    setIsSubmittingRefinementClarification(true);
+    setRefinementClarifyValidationErrors({});
+    setRefinementClarifyError(null);
+
+    try {
+      const result = await servicesRef.current.clarifyPlan(clarifyPlanId, payload, {
+        signal: controller.signal,
+      });
+
+      if (seq !== refineSeqRef.current || controller.signal.aborted) {
+        return;
+      }
+
+      if (!result.ok) {
+        if (result.error.code === "ABORTED") {
+          return;
+        }
+        setRefinementClarifyError(formatApiErrorForUser(result.error));
+        return;
+      }
+
+      const nextPlan = result.data;
+      if (nextPlan.campaign_id !== refinementClarification.campaign_id) {
+        setRefinementClarifyError({
+          message:
+            "The backend returned a plan from a different campaign; kept the current draft unchanged.",
+        });
+        return;
+      }
+      if (nextPlan.status === "needs_clarification") {
+        if (nextPlan.clarifying_questions.length === 0) {
+          setRefinementClarifyError({
+            message:
+              "The backend requested clarification without providing questions. Please rephrase and try again.",
+          });
+          return;
+        }
+        setRefinementClarification(nextPlan);
+        setRefinementClarifyAnswers({});
+        return;
+      }
+
+      const nextRevisions = [...revisions, nextPlan];
+      setPlan(nextPlan);
+      setRevisions(nextRevisions);
+      setActiveRevisionIndex(nextRevisions.length - 1);
+      setRefinementClarification(null);
+      setRefinementClarifyAnswers({});
+      setRefinementClarifyValidationErrors({});
+      setRefinementClarifyError(null);
+      setRefinementInstruction("");
+      setStagedConstraints(EMPTY_STAGED_CONSTRAINTS);
+      setVerifyStatus("idle");
+      setVerifyError(null);
+      setRefinementActivities((prev) => [
+        {
+          id: `clarify_${seq}_${prev.length + 1}`,
+          sourcePlanId: clarifyPlanId,
+          resultPlanId: nextPlan.plan_id,
+          instructionText: payload.answers?.map((a) => `${a.question_id}: ${a.answer}`).join(", ") || "Clarification",
+          stagedConstraints: EMPTY_STAGED_CONSTRAINTS,
+          status: "applied",
+          headline: nextPlan.plan_explanation?.headline,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+    } catch {
+      if (seq !== refineSeqRef.current || controller.signal.aborted) {
+        return;
+      }
+      setRefinementClarifyError({
+        message: "Unable to submit clarification right now. Please retry.",
+      });
+    } finally {
+      if (seq === refineSeqRef.current) {
+        refineInFlightRef.current = false;
+        setIsSubmittingRefinementClarification(false);
+      }
+    }
+  }, [healthStatus, refinementClarification, refinementClarifyAnswers, revisions]);
 
   const switchToBrief = useCallback(() => {
     setWorkspaceView("brief");
@@ -687,10 +1204,15 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
   const editBrief = useCallback(() => {
     planSeqRef.current += 1;
+    refineSeqRef.current += 1;
     verifySeqRef.current += 1;
     planAbortRef.current?.abort();
+    refineAbortRef.current?.abort();
     verifyAbortRef.current?.abort();
     inFlightRef.current = false;
+    refineInFlightRef.current = false;
+    setIsRefining(false);
+    setIsSubmittingRefinementClarification(false);
     setAnswerValidationErrors({});
     setErrorState(null);
     setVerifyStatus("idle");
@@ -702,6 +1224,8 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     }
 
     setPlan(null);
+    setRevisions([]);
+    setActiveRevisionIndex(0);
     setAnswers({});
     setWorkspaceView("brief");
     setUiStatus("idle");
@@ -709,22 +1233,42 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
   const reset = useCallback(() => {
     planSeqRef.current += 1;
+    refineSeqRef.current += 1;
     verifySeqRef.current += 1;
     planAbortRef.current?.abort();
+    refineAbortRef.current?.abort();
     verifyAbortRef.current?.abort();
     inFlightRef.current = false;
+    refineInFlightRef.current = false;
     setBrief("");
     setSelectedExampleId(null);
     setBriefValidationError(null);
     setPlan(null);
+    setRevisions([]);
+    setActiveRevisionIndex(0);
     setAnswers({});
     setAnswerValidationErrors({});
     setErrorState(null);
+    setRefinementInstruction("");
+    setStagedConstraints(EMPTY_STAGED_CONSTRAINTS);
+    setRefinementValidationError(null);
+    setIsRefining(false);
+    setRefinementError(null);
+    setRefinementClarification(null);
+    setRefinementClarifyAnswers({});
+    setRefinementClarifyValidationErrors({});
+    setIsSubmittingRefinementClarification(false);
+    setRefinementClarifyError(null);
+    setRefinementActivities([]);
     setVerifyStatus("idle");
     setVerifyError(null);
     setWorkspaceView("brief");
     setUiStatus("idle");
   }, []);
+
+  const displayedPlan = revisions[activeRevisionIndex] ?? plan;
+  const isViewingHistoricalRevision =
+    revisions.length > 1 && activeRevisionIndex < revisions.length - 1;
 
   return {
     healthStatus,
@@ -735,7 +1279,11 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     workspaceView,
     brief,
     selectedExampleId,
-    plan,
+    plan: displayedPlan,
+    latestPlan: latestRevision,
+    revisions,
+    activeRevisionIndex,
+    isViewingHistoricalRevision,
     creatorsById,
     answers,
     briefValidationError,
@@ -745,6 +1293,17 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     verifyError,
     isSubmitting: uiStatus === "submitting_plan" || uiStatus === "submitting_clarification",
     isBackendAvailable: healthStatus === "available",
+    refinementInstruction,
+    stagedConstraints,
+    refinementValidationError,
+    isRefining,
+    refinementError,
+    refinementClarification,
+    refinementClarifyAnswers,
+    refinementClarifyValidationErrors,
+    isSubmittingRefinementClarification,
+    refinementClarifyError,
+    refinementActivities,
     updateBrief,
     selectExample,
     clearBrief,
@@ -756,5 +1315,15 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     switchToPlan,
     editBrief,
     reset,
+    updateRefinementInstruction,
+    populateRefinementSuggestion,
+    togglePinCreator,
+    toggleExcludeCreator,
+    clearStagedConstraints,
+    selectRevisionIndex,
+    submitRefinement,
+    dismissRefinementClarification,
+    updateRefinementClarifyAnswer,
+    submitRefinementClarification,
   };
 }

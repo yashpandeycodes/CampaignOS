@@ -1,6 +1,6 @@
 "use client";
 
-import { FileSearch, RotateCcw, Users } from "lucide-react";
+import { Ban, FileSearch, Pin, RotateCcw, Users } from "lucide-react";
 import {
   Badge,
   Button,
@@ -13,6 +13,7 @@ import {
   Select,
 } from "@/components/ui";
 import { formatConfidenceLevel, formatShortAlias } from "@/lib/formatters";
+import type { StagedCreatorConstraints } from "@/lib/hooks/use-campaign-intake";
 import {
   formatVerdictMeta,
   SPECIALIST_AGENT_META,
@@ -116,6 +117,10 @@ export interface CreatorSpecialistMatrixProps {
   selectedCreatorId: string | null;
   onSelectCreator: (creatorId: string | null) => void;
   onInspectCreatorEvidence: (creatorId: string, focusAgent?: AgentName) => void;
+  stagedConstraints?: StagedCreatorConstraints;
+  constraintActionsDisabled?: boolean;
+  onTogglePinCreator?: (creatorId: string) => void;
+  onToggleExcludeCreator?: (creatorId: string) => void;
 }
 
 export function filterSpecialistCreators(
@@ -164,6 +169,10 @@ export function CreatorSpecialistMatrix({
   selectedCreatorId,
   onSelectCreator,
   onInspectCreatorEvidence,
+  stagedConstraints,
+  constraintActionsDisabled = false,
+  onTogglePinCreator,
+  onToggleExcludeCreator,
 }: CreatorSpecialistMatrixProps) {
   const filteredCreators = filterSpecialistCreators(creators, filters);
   const disagreementCount = creators.filter((row) => row.has_disagreement).length;
@@ -389,6 +398,48 @@ export function CreatorSpecialistMatrix({
                                 {row.skipped_reason}
                               </p>
                             ) : null}
+                            {onTogglePinCreator || onToggleExcludeCreator ? (
+                              <div className="flex flex-wrap gap-1 pt-0.5">
+                                {onTogglePinCreator ? (
+                                  <button
+                                    type="button"
+                                    disabled={constraintActionsDisabled}
+                                    aria-pressed={stagedConstraints?.pinnedIds.includes(row.creator_id) ?? false}
+                                    onClick={() => onTogglePinCreator(row.creator_id)}
+                                    className={cn(
+                                      "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                                      FOCUS_RING_CLASS,
+                                      stagedConstraints?.pinnedIds.includes(row.creator_id)
+                                        ? "border-accent-border bg-accent-tint text-accent-hover"
+                                        : "border-border bg-surface text-secondary-text hover:bg-hover",
+                                    )}
+                                    aria-label={`Keep ${formatShortAlias(row.display_alias)} (${row.creator_id}) in next plan`}
+                                  >
+                                    <Pin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                    <span>Keep in next plan</span>
+                                  </button>
+                                ) : null}
+                                {onToggleExcludeCreator ? (
+                                  <button
+                                    type="button"
+                                    disabled={constraintActionsDisabled}
+                                    aria-pressed={stagedConstraints?.excludedIds.includes(row.creator_id) ?? false}
+                                    onClick={() => onToggleExcludeCreator(row.creator_id)}
+                                    className={cn(
+                                      "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                                      FOCUS_RING_CLASS,
+                                      stagedConstraints?.excludedIds.includes(row.creator_id)
+                                        ? "border-review-border bg-review-tint text-review-text"
+                                        : "border-border bg-surface text-secondary-text hover:bg-hover",
+                                    )}
+                                    aria-label={`Exclude ${formatShortAlias(row.display_alias)} (${row.creator_id}) from next plan`}
+                                  >
+                                    <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                    <span>Exclude from next plan</span>
+                                  </button>
+                                ) : null}
+                              </div>
+                            ) : null}
                           </div>
                         </td>
 
@@ -496,7 +547,45 @@ export function CreatorSpecialistMatrix({
                       ))}
                     </div>
 
-                    <div className="border-t border-border pt-2.5">
+                    <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
+                      {onTogglePinCreator ? (
+                        <button
+                          type="button"
+                          disabled={constraintActionsDisabled}
+                          aria-pressed={stagedConstraints?.pinnedIds.includes(row.creator_id) ?? false}
+                          onClick={() => onTogglePinCreator(row.creator_id)}
+                          className={cn(
+                            "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-1 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                            FOCUS_RING_CLASS,
+                            stagedConstraints?.pinnedIds.includes(row.creator_id)
+                              ? "border-accent-border bg-accent-tint text-accent-hover"
+                              : "border-border bg-subtle text-secondary-text hover:bg-hover",
+                          )}
+                          aria-label={`Keep ${formatShortAlias(row.display_alias)} (${row.creator_id}) in next plan`}
+                        >
+                          <Pin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>Keep in next plan</span>
+                        </button>
+                      ) : null}
+                      {onToggleExcludeCreator ? (
+                        <button
+                          type="button"
+                          disabled={constraintActionsDisabled}
+                          aria-pressed={stagedConstraints?.excludedIds.includes(row.creator_id) ?? false}
+                          onClick={() => onToggleExcludeCreator(row.creator_id)}
+                          className={cn(
+                            "inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-1 text-[11px] font-medium disabled:pointer-events-none disabled:opacity-50",
+                            FOCUS_RING_CLASS,
+                            stagedConstraints?.excludedIds.includes(row.creator_id)
+                              ? "border-review-border bg-review-tint text-review-text"
+                              : "border-border bg-subtle text-secondary-text hover:bg-hover",
+                          )}
+                          aria-label={`Exclude ${formatShortAlias(row.display_alias)} (${row.creator_id}) from next plan`}
+                        >
+                          <Ban className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>Exclude from next plan</span>
+                        </button>
+                      ) : null}
                       <Button
                         type="button"
                         variant="secondary"

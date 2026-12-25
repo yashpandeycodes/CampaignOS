@@ -14,14 +14,50 @@ import {
   type SpecialistFilterState,
 } from "@/components/workspace/creator-specialist-matrix";
 import { DecisionOverview } from "@/components/workspace/decision-overview";
+import { PlanRevisionStrip } from "@/components/workspace/plan-revision-strip";
 import { PredictionDetailsDrawer } from "@/components/workspace/prediction-details-drawer";
+import { RefinementComposer } from "@/components/workspace/refinement-composer";
 import { SpecialistEvidenceDrawer } from "@/components/workspace/specialist-evidence-drawer";
 import { SpecialistOverview } from "@/components/workspace/specialist-overview";
-import type { DraftVerificationStatus } from "@/lib/hooks/use-campaign-intake";
+import type {
+  DraftVerificationStatus,
+  RefinementActivityItem,
+  RefinementErrorState,
+  StagedCreatorConstraints,
+} from "@/lib/hooks/use-campaign-intake";
 import { buildCampaignPredictionViewModel } from "@/lib/prediction-adapter";
 import { buildSpecialistAssessmentViewModel } from "@/lib/specialist-adapter";
 import { cn, FOCUS_RING_CLASS } from "@/lib/utils";
 import type { AgentName, CampaignPlanResponse, CreatorProfile } from "@/types/contracts";
+
+export interface WorkspaceRefinementProps {
+  latestPlan: CampaignPlanResponse;
+  revisions: readonly CampaignPlanResponse[];
+  activeRevisionIndex: number;
+  isViewingHistoricalRevision: boolean;
+  onSelectRevisionIndex: (index: number) => void;
+  instruction: string;
+  onInstructionChange: (value: string) => void;
+  onPopulateSuggestion: (suggestion: string) => void;
+  stagedConstraints: StagedCreatorConstraints;
+  onTogglePinCreator: (creatorId: string) => void;
+  onToggleExcludeCreator: (creatorId: string) => void;
+  onClearStagedConstraints: () => void;
+  validationError: string | null;
+  submitError: RefinementErrorState | null;
+  isSubmitting: boolean;
+  integrationAvailable: boolean;
+  onSubmit: () => void;
+  pendingClarification: CampaignPlanResponse | null;
+  clarificationAnswers: Record<string, string>;
+  clarificationValidationErrors: Record<string, string>;
+  isSubmittingClarification: boolean;
+  clarificationError: RefinementErrorState | null;
+  onClarificationAnswerChange: (questionId: string, value: string) => void;
+  onSubmitClarification: () => void;
+  onDismissClarification: () => void;
+  activities: readonly RefinementActivityItem[];
+}
 
 export interface CampaignWorkspaceProps {
   plan: CampaignPlanResponse;
@@ -34,6 +70,7 @@ export interface CampaignWorkspaceProps {
   onVerifyPlan: () => void;
   onEditBrief: () => void;
   onStartNewBrief: () => void;
+  refinement?: WorkspaceRefinementProps;
 }
 
 type ActiveDrawerState =
@@ -52,6 +89,7 @@ export function CampaignWorkspace({
   onVerifyPlan,
   onEditBrief,
   onStartNewBrief,
+  refinement,
 }: CampaignWorkspaceProps) {
   const [selectionState, setSelectionState] = useState<{
     planId: string;
@@ -184,12 +222,65 @@ export function CampaignWorkspace({
         onVerifyPlan={onVerifyPlan}
       />
 
+      {refinement ? (
+        <>
+          <PlanRevisionStrip
+            revisions={refinement.revisions}
+            activeIndex={refinement.activeRevisionIndex}
+            onSelectRevision={refinement.onSelectRevisionIndex}
+          />
+
+          <RefinementComposer
+            latestPlan={refinement.latestPlan}
+            isViewingHistoricalRevision={refinement.isViewingHistoricalRevision}
+            onReturnToLatest={() =>
+              refinement.onSelectRevisionIndex(refinement.revisions.length - 1)
+            }
+            instruction={refinement.instruction}
+            onInstructionChange={refinement.onInstructionChange}
+            onPopulateSuggestion={refinement.onPopulateSuggestion}
+            stagedConstraints={refinement.stagedConstraints}
+            onTogglePin={refinement.onTogglePinCreator}
+            onToggleExclude={refinement.onToggleExcludeCreator}
+            onClearStaged={refinement.onClearStagedConstraints}
+            validationError={refinement.validationError}
+            submitError={refinement.submitError}
+            isSubmitting={refinement.isSubmitting}
+            integrationAvailable={refinement.integrationAvailable}
+            onSubmit={refinement.onSubmit}
+            pendingClarification={refinement.pendingClarification}
+            clarificationAnswers={refinement.clarificationAnswers}
+            clarificationValidationErrors={refinement.clarificationValidationErrors}
+            isSubmittingClarification={refinement.isSubmittingClarification}
+            clarificationError={refinement.clarificationError}
+            onClarificationAnswerChange={refinement.onClarificationAnswerChange}
+            onSubmitClarification={refinement.onSubmitClarification}
+            onDismissClarification={refinement.onDismissClarification}
+            activities={refinement.activities}
+            creatorsById={creatorsById}
+            revisions={refinement.revisions}
+            onSelectRevisionIndex={refinement.onSelectRevisionIndex}
+          />
+        </>
+      ) : null}
+
       {/* Compact in-page section anchors */}
       <nav
         aria-label="Decision workspace sections"
         className="flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-border bg-surface px-3.5 py-2 text-xs shadow-[var(--shadow-card)]"
       >
         <span className="font-medium text-muted-text">Jump to:</span>
+        {refinement ? (
+          <a
+            href="#refine-section"
+            className={cn(
+              "rounded-[var(--radius-sm)] px-2 py-1 font-medium text-secondary-text hover:bg-hover hover:text-foreground",
+              FOCUS_RING_CLASS,
+            )}
+          >
+            Refine plan
+          </a>
+        ) : null}
         <a
           href="#budget-section"
           className={cn(
@@ -295,6 +386,15 @@ export function CampaignWorkspace({
               selectedCreatorId={selectedCreatorId}
               onSelectCreator={setSelectedCreatorId}
               onInspectCreator={openPredictionDrawer}
+              stagedConstraints={refinement?.stagedConstraints}
+              constraintActionsDisabled={
+                !refinement ||
+                refinement.latestPlan.status === "approved" ||
+                refinement.isViewingHistoricalRevision ||
+                refinement.isSubmitting
+              }
+              onTogglePinCreator={refinement?.onTogglePinCreator}
+              onToggleExcludeCreator={refinement?.onToggleExcludeCreator}
             />
           </>
         ) : null}
@@ -320,6 +420,15 @@ export function CampaignWorkspace({
           selectedCreatorId={selectedCreatorId}
           onSelectCreator={setSelectedCreatorId}
           onInspectCreatorEvidence={openEvidenceDrawer}
+          stagedConstraints={refinement?.stagedConstraints}
+          constraintActionsDisabled={
+            !refinement ||
+            refinement.latestPlan.status === "approved" ||
+            refinement.isViewingHistoricalRevision ||
+            refinement.isSubmitting
+          }
+          onTogglePinCreator={refinement?.onTogglePinCreator}
+          onToggleExcludeCreator={refinement?.onToggleExcludeCreator}
         />
       </div>
 

@@ -1,6 +1,6 @@
 # CampaignOS Frontend — Phase Status (`apps/web/`)
 
-## Current Status: Phase 6 Complete (Conversational Refinement, Budget Reduction & Approval Pending Phase 7)
+## Current Status: Phase 7 Complete (Budget Comparison & Explicit Plan Approval Pending Phase 8)
 
 ### Phase 0A — Read-Only Repository Inspection
 - **Status:** Done (approved).
@@ -27,16 +27,20 @@
 - **Status:** Done (approved & committed).
 
 ### Phase 6 — Specialist Agent Evidence & Disagreement Resolution (`apps/web/` Only)
-- **Status:** Implemented and verified via `contracts:verify`, `typecheck`, `lint`, `vitest`, `next build`, live backend HTTP checks, and UX Reviewer audit.
+- **Status:** Done (approved & committed).
+
+### Phase 7 — Conversational Campaign Refinement (`apps/web/` Only)
+- **Status:** Implemented and verified via pre- and post-implementation live backend regression checks, `contracts:verify`, `typecheck`, `lint`, `vitest`, `next build`, and UX Reviewer audit.
 - **Delivered:**
-  - `lib/specialist-adapter.ts`: contract-pure specialist adapter (`buildSpecialistAssessmentViewModel`, `formatVerdictMeta`, `formatImpactMeta`, `formatEvidenceItem`, `formatAgentProvenanceSummary`) mapping `AgentRecommendation`, `EvidenceItem`, and `DisagreementRecord` without fabricating disagreements, approval, or time-series charts; preserves multiple recommendations per creator and distinguishes `is_mock: false` over `"simulated"` inputs as `"Deterministic rules · simulated inputs"`.
-  - `components/workspace/agent-disagreements-section.tsx`: explicit 4-step conflict sequence (`Specialist positions -> Disagreement -> Resolution & Plan impact`) preserving original specialist recommendations, plus honest `"No agent disagreements were reported for this plan."` empty state.
-  - `components/workspace/specialist-overview.tsx`: unified `"Specialist assessment"` overview cards for Trend Scout, Influencer Intel, and Campaign Auditor with returned counts, verdict distribution, confidence labels, honest provenance, and quick matrix filter toggles.
-  - `components/workspace/creator-specialist-matrix.tsx`: creator-by-specialist matrix covering selected, skipped, and unlisted creators with filters (`allocation`, `agent`, `verdict`, `disagreementsOnly`), empty-filter reset, synchronized row selection, and responsive `xl` table / stacked card fallback.
-  - `components/workspace/specialist-evidence-groups.tsx` & `components/workspace/specialist-evidence-drawer.tsx`: accessible `EvidenceDrawer` inspection grouped by Trend Scout (with insufficient time-series guard), Influencer Intel, and Campaign Auditor (strictly neutral review terminology), secondary technical disclosure, and single-active-drawer coordination with `PredictionDetailsDrawer` (resetting filters and drawers cleanly on `plan_id` changes).
-- **Known Verification Limitations:**
-  - Live backend (`http://localhost:8000`) operates with `ml_mode: "mock"`, `llm_mode: "mock"`, `optimizer_mode: "ortools"`, and `creator_data_source: "simulated"`, returning `disagreements: []` on the default ₹10 lakh sunscreen brief because Trend Scout time-series buckets are absent (`insufficient_data`).
-  - Live browser navigation remains blocked in the sandbox; manual responsive verification instructions are included in the completion report.
+  - `lib/hooks/use-campaign-intake.ts`: wired `refinePlan`, in-session `revisions` history (`Original` ↔ `Current`) with `campaign_id`/`parent_plan_id` validation, mutually exclusive `stagedConstraints` (`Keep`/`Exclude`), inline `refinementClarification` (`clarifyPlan`), `refinementActivities` session log, duplicate-submit & stale-response guards, no-auto-retry, and approved-plan read-only lock.
+  - `components/workspace/plan-revision-strip.tsx`: segmented revision switcher (`v1 · Original` → `v2 · Current`) with historical read-only guard and `"Return to latest"`.
+  - `components/workspace/refinement-composer.tsx`: integrated `"Refine your campaign"` composer with editable quick suggestions, staged constraint tray, `Enter` newline / `Ctrl/Cmd + Enter` submit, whitespace validation, inline backend clarification prompt, error recovery preserving input/draft, collapsible session activity log, and approved lock.
+  - `components/workspace/creator-allocation-table.tsx` & `components/workspace/creator-specialist-matrix.tsx`: added non-optimistic `"Keep in next plan"` and `"Exclude from next plan"` staging buttons on allocated, skipped, and evidence matrix creators (disabled when approved or viewing historical revisions).
+  - `components/workspace/decision-context-panel.tsx`, `components/workspace/campaign-workspace.tsx`, `components/campaign/campaign-intake.tsx`: connected refinement lifecycle, `#refine-section` anchor, and session refinement activity summary.
+- **Known Limitations:**
+  - Live backend remains on `ml_mode: "mock"`, `llm_mode: "mock"`, `optimizer_mode: "ortools"`, `creator_data_source: "simulated"`.
+  - Backend `clarify_plan` ignores `q_unknown_creator` answers after unknown-creator refinement clarification (documented in `CONTRACT_INTEGRATION.md`).
+  - Live browser pane navigation remains blocked inside sandbox; manual verification instructions included.
 
 ### Next Phase (Pending Approval)
-- **Phase 7:** Conversational campaign refinement, budget reduction (`₹10,00,000` -> `₹6,00,000`), creator exclusion/pinning updates, plan revision comparison, and plan approval.
+- **Phase 8:** Budget reduction before-versus-after comparison (`₹10,00,000` → `₹6,00,000`), explicit plan approval (`POST /api/v1/plans/{plan_id}/approve`), and ML evaluation results visualization.
