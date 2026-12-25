@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -17,6 +18,8 @@ from backend.app.schemas.common import ObjectiveType
 from backend.app.schemas.errors import DomainError
 from backend.app.schemas.ml_prediction import CreatorPrediction
 from backend.app.schemas.plan import InterpretedGoal, PlanExplanation
+
+logger = logging.getLogger("campaignos.llm")
 
 
 @dataclass(frozen=True)
@@ -340,16 +343,45 @@ class GroundedLLMClient:
                 self.is_mock = True
                 return self._fallback_client.parse_goal(goal_text, budget_inr)
             raise
-        except (ValidationError, Exception):
+        except ValidationError as exc:
+            fields = [".".join(str(p) for p in err.get("loc", [])) for err in exc.errors()]
+            logger.warning("LLM goal parser validation error fields=%s", fields)
+            if self._allow_mock_fallback:
+                self.last_fallback_warning = "LLM goal parser returned invalid schema; mock fallback used."
+                self.provider_name = "mock_stub_fallback"
+                self.is_mock = True
+                return self._fallback_client.parse_goal(goal_text, budget_inr)
+            raise DomainError(
+                code="UPSTREAM_UNAVAILABLE",
+                message="LLM goal parsing failed or returned invalid structured output.",
+                status_code=503,
+                details=[
+                    {
+                        "error": "validation_error",
+                        "invalid_fields": fields,
+                        "mock_fallback_enabled": self._allow_mock_fallback,
+                    }
+                ],
+            ) from exc
+        except Exception as exc:
+            logger.warning("LLM goal parser failed error_type=%s", type(exc).__name__)
             if self._allow_mock_fallback:
                 self.last_fallback_warning = "LLM goal parser failed; mock fallback used."
                 self.provider_name = "mock_stub_fallback"
                 self.is_mock = True
                 return self._fallback_client.parse_goal(goal_text, budget_inr)
-            raise self._safe_error(
-                "LLM goal parsing failed or returned invalid structured output.",
-                "provider_or_validation_error",
-            )
+            raise DomainError(
+                code="UPSTREAM_UNAVAILABLE",
+                message="LLM goal parsing failed or returned invalid structured output.",
+                status_code=503,
+                details=[
+                    {
+                        "error": "provider_error",
+                        "error_type": type(exc).__name__,
+                        "mock_fallback_enabled": self._allow_mock_fallback,
+                    }
+                ],
+            ) from exc
 
         resolved_budget = budget_inr if budget_inr is not None else parsed.inferred_budget_inr
         self.provider_name = self._base_provider_name
