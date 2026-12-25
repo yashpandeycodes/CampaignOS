@@ -1,0 +1,39 @@
+name: CampaignOS CI
+
+on:
+  pull_request:
+    branches: [MLdev, main]
+  push:
+    branches: [MLdev, main, "feat/**"]
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest numpy pandas pyarrow scikit-learn catboost jsonschema
+
+      - name: Run LLM explainer unit tests
+        run: python -m pytest backend/tests/unit/test_llm_explainer.py -v
+
+      - name: Run ML modeling tests (if present)
+        run: |
+          if [ -d ml/modeling/tests ]; then
+            python -m pytest ml/modeling/tests -q
+          fi
+
+      - name: Run Member 1A data pipeline tests (if processed data is present)
+        run: |
+          if [ -f data/processed/split_manifest.json ] && [ -f ml/tests/test_data_pipeline.py ]; then
+            python -m pytest ml/tests/test_data_pipeline.py -v
+          fi
