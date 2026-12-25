@@ -12,5 +12,4 @@ export {
   type ExamplePromptItem,
   type ExamplePromptsProps,
 } from "./example-prompts";
-export { PlanReady, type PlanReadyProps } from "./plan-ready";
 export { SpecialistAgents } from "./specialist-agents";

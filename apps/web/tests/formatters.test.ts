@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatCompactViews,
   formatConfidenceLevel,
   formatInr,
   formatIsoDate,
@@ -7,9 +8,12 @@ import {
   formatNullableCount,
   formatNullableCpvInr,
   formatNullableRate,
+  formatObjectiveLabel,
   formatPercent,
   formatQuantileRange,
   formatRate,
+  formatShortAlias,
+  formatViewsCount,
   formatViewsRange,
 } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
@@ -85,5 +89,27 @@ describe("formatters", () => {
 
   it("merges Tailwind class names cleanly via cn", () => {
     expect(cn("px-2 py-1", "px-4")).toBe("py-1 px-4");
+  });
+
+  it("formats view counts, compact axis ticks, objective labels, and short aliases", () => {
+    expect(formatViewsCount(99_500)).toBe("99,500");
+    expect(formatViewsCount(0)).toBe("0");
+    expect(formatViewsCount(null)).toBe("Unavailable");
+    expect(formatViewsCount(-10)).toBe("Unavailable");
+
+    expect(formatCompactViews(0)).toBe("0");
+    expect(formatCompactViews(50_000)).toBe("50K");
+    expect(formatCompactViews(150_000)).toBe("1.5L");
+    expect(formatCompactViews(Number.NaN)).toBe("—");
+
+    expect(formatObjectiveLabel("views")).toBe("Maximize reach (views)");
+    expect(formatObjectiveLabel("maximize_risk_adjusted_views")).toBe(
+      "Risk-adjusted reach (views)",
+    );
+    expect(formatObjectiveLabel("custom_metric_score")).toBe("custom metric score");
+    expect(formatObjectiveLabel(null)).toBe("Unavailable");
+
+    expect(formatShortAlias("Creator A (Skincare Tutorials)")).toBe("Creator A");
+    expect(formatShortAlias("Creator B")).toBe("Creator B");
   });
 });

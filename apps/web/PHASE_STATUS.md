@@ -1,6 +1,6 @@
 # CampaignOS Frontend — Phase Status (`apps/web/`)
 
-## Current Status: Phase 3B Technical Implementation Complete (Live Browser E2E Verification Pending Sandbox Limitation; Decision Workspace Pending Phase 4)
+## Current Status: Phase 6 Complete (Conversational Refinement, Budget Reduction & Approval Pending Phase 7)
 
 ### Phase 0A — Read-Only Repository Inspection
 - **Status:** Done (approved).
@@ -18,16 +18,25 @@
 - **Status:** Done (approved).
 
 ### Phase 3B — Live Campaign Intake & Clarification (`apps/web/` Only)
-- **Status:** Technically implemented and unit/build-verified; live HTTP flows verified against `http://localhost:8000` (live visual browser E2E verification pending outside sandbox).
-- **Delivered:**
-  - `lib/hooks/use-campaign-intake.ts`: Explicit UI state machine (`idle`, `submitting_plan`, `needs_clarification`, `submitting_clarification`, `draft_ready`, `error`), `HealthStatus` lifecycle (`checking`, `available`, `unavailable`, `misconfigured`, `unsupported_version`), synchronous duplicate-submit lock, `AbortController` + sequence stale-response ignoring, no auto-retry on POST, and user-friendly `ApiError`/`BackendErrorCode` mapping preserving `requestId`.
-  - `components/campaign/backend-status.tsx`: Compact header status badge reflecting live `HealthResponse` modes (`Mock ML/LLM · simulated creators` vs `Live`, offline + retry, unconfigured, schema mismatch).
-  - Connected `BriefComposer` (`createPlan({ goal_text })`), upgraded `ClarificationPanel` (multi-question, `field_target`, `why_it_matters`, optional clickable `options` chips, multi-round `clarifyPlan`, `Edit brief` preservation), and minimal `PlanReady` handoff view (budget/spend/unallocated/selected creators, `Verify saved plan` via `getPlan`, and `Demo mode · Mock & simulated outputs` provenance alert).
-  - Expanded Vitest suite (`12` files, `57` tests) covering health checks, natural-language submission, multi-round clarification, new `plan_id` preservation, duplicate-submit guard, draft preservation on errors, malformed schema rejection, and keyboard shortcuts.
-- **Verification Limitations:**
-  - Live backend operates in `ml_mode: "mock"`, `llm_mode: "mock"`, `optimizer_mode: "ortools"`, `creator_data_source: "simulated"`.
-  - Live browser pane navigation to `http://localhost:3099/` is isolated from sandboxed dev servers (`net::ERR_CONNECTION_TIMED_OUT`), so full interactive browser E2E verification must be run locally outside the sandbox.
+- **Status:** Done (approved & manually verified in browser).
 
-### Active External Items (For Phase 4 Decision Workspace)
-- Upstream schema files for `HealthResponse` and `CreatorListResponse` in `contracts/` remain bridged by `apps/web/lib/validation/local-route-schemas.ts`.
-- Full decision workspace (creator comparison, prediction ranges, specialist agent evidence & disagreements, budget refinement, and approval) belongs to Phase 4.
+### Phase 4 — Campaign Decision Workspace & Budget Allocation (`apps/web/` Only)
+- **Status:** Done (approved & committed).
+
+### Phase 5 — ML Prediction Visualization & Uncertainty Presentation (`apps/web/` Only)
+- **Status:** Done (approved & committed).
+
+### Phase 6 — Specialist Agent Evidence & Disagreement Resolution (`apps/web/` Only)
+- **Status:** Implemented and verified via `contracts:verify`, `typecheck`, `lint`, `vitest`, `next build`, live backend HTTP checks, and UX Reviewer audit.
+- **Delivered:**
+  - `lib/specialist-adapter.ts`: contract-pure specialist adapter (`buildSpecialistAssessmentViewModel`, `formatVerdictMeta`, `formatImpactMeta`, `formatEvidenceItem`, `formatAgentProvenanceSummary`) mapping `AgentRecommendation`, `EvidenceItem`, and `DisagreementRecord` without fabricating disagreements, approval, or time-series charts; preserves multiple recommendations per creator and distinguishes `is_mock: false` over `"simulated"` inputs as `"Deterministic rules · simulated inputs"`.
+  - `components/workspace/agent-disagreements-section.tsx`: explicit 4-step conflict sequence (`Specialist positions -> Disagreement -> Resolution & Plan impact`) preserving original specialist recommendations, plus honest `"No agent disagreements were reported for this plan."` empty state.
+  - `components/workspace/specialist-overview.tsx`: unified `"Specialist assessment"` overview cards for Trend Scout, Influencer Intel, and Campaign Auditor with returned counts, verdict distribution, confidence labels, honest provenance, and quick matrix filter toggles.
+  - `components/workspace/creator-specialist-matrix.tsx`: creator-by-specialist matrix covering selected, skipped, and unlisted creators with filters (`allocation`, `agent`, `verdict`, `disagreementsOnly`), empty-filter reset, synchronized row selection, and responsive `xl` table / stacked card fallback.
+  - `components/workspace/specialist-evidence-groups.tsx` & `components/workspace/specialist-evidence-drawer.tsx`: accessible `EvidenceDrawer` inspection grouped by Trend Scout (with insufficient time-series guard), Influencer Intel, and Campaign Auditor (strictly neutral review terminology), secondary technical disclosure, and single-active-drawer coordination with `PredictionDetailsDrawer` (resetting filters and drawers cleanly on `plan_id` changes).
+- **Known Verification Limitations:**
+  - Live backend (`http://localhost:8000`) operates with `ml_mode: "mock"`, `llm_mode: "mock"`, `optimizer_mode: "ortools"`, and `creator_data_source: "simulated"`, returning `disagreements: []` on the default ₹10 lakh sunscreen brief because Trend Scout time-series buckets are absent (`insufficient_data`).
+  - Live browser navigation remains blocked in the sandbox; manual responsive verification instructions are included in the completion report.
+
+### Next Phase (Pending Approval)
+- **Phase 7:** Conversational campaign refinement, budget reduction (`₹10,00,000` -> `₹6,00,000`), creator exclusion/pinning updates, plan revision comparison, and plan approval.
