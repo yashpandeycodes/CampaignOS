@@ -65,6 +65,7 @@ export interface WorkspaceRefinementProps {
   isSubmitting: boolean;
   integrationAvailable: boolean;
   onSubmit: () => void;
+  onCancel?: () => void;
   pendingClarification: CampaignPlanResponse | null;
   clarificationAnswers: Record<string, string>;
   clarificationValidationErrors: Record<string, string>;
@@ -402,6 +403,7 @@ export function CampaignWorkspace({
               isSubmitting={refinement.isSubmitting}
               integrationAvailable={refinement.integrationAvailable}
               onSubmit={refinement.onSubmit}
+              onCancel={refinement.onCancel}
               pendingClarification={refinement.pendingClarification}
               clarificationAnswers={refinement.clarificationAnswers}
               clarificationValidationErrors={refinement.clarificationValidationErrors}

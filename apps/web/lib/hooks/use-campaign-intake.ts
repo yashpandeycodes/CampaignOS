@@ -129,14 +129,118 @@ export interface UseCampaignIntakeOptions {
   services?: Partial<IntakeServices>;
 }
 
+const SAFE_DIAGNOSTIC_TOKEN_RE = /^[a-zA-Z0-9_.:/\-\s[\]]{1,64}$/;
+const SAFE_FIELD_NAME_RE = /^[a-zA-Z0-9_.\[\]-]{1,48}$/;
+const UNSAFE_DIAGNOSTIC_PATTERNS =
+  /(https?:\/\/|[a-z0-9-]+\.[a-z]{2,}\/|traceback|stack\b|bearer\b|aiza|api[_-]?key|secret|token=|\n|\r)/i;
+
+function readSafeToken(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  if (
+    trimmed.length === 0 ||
+    UNSAFE_DIAGNOSTIC_PATTERNS.test(trimmed) ||
+    !SAFE_DIAGNOSTIC_TOKEN_RE.test(trimmed)
+  ) {
+    return null;
+  }
+  return trimmed;
+}
+
+function formatTimeoutDuration(message: string): string | null {
+  const match = message.match(/(\d+)\s*ms\b/i);
+  if (!match) {
+    return null;
+  }
+  const ms = Number(match[1]);
+  if (!Number.isFinite(ms) || ms <= 0) {
+    return null;
+  }
+  return ms >= 1_000 ? `${Math.round(ms / 1_000)}s` : `${ms}ms`;
+}
+
+function extractSafeErrorDiagnostics(details: unknown): {
+  invalidFields: string[];
+  validationFields: string[];
+  errorReason: string | null;
+  errorType: string | null;
+  providerLabel: string | null;
+} {
+  const invalidFields: string[] = [];
+  const validationFields: string[] = [];
+  let errorReason: string | null = null;
+  let errorType: string | null = null;
+  let providerLabel: string | null = null;
+
+  if (!Array.isArray(details)) {
+    return { invalidFields, validationFields, errorReason, errorType, providerLabel };
+  }
+
+  for (const item of details) {
+    if (typeof item !== "object" || item === null) {
+      continue;
+    }
+    const record = item as Record<string, unknown>;
+
+    if (Array.isArray(record.invalid_fields)) {
+      for (const rawField of record.invalid_fields) {
+        if (
+          typeof rawField === "string" &&
+          SAFE_FIELD_NAME_RE.test(rawField.trim()) &&
+          !invalidFields.includes(rawField.trim()) &&
+          invalidFields.length < 4
+        ) {
+          invalidFields.push(rawField.trim());
+        }
+      }
+    }
+
+    if (typeof record.field === "string") {
+      const normalizedField = record.field.trim().replace(/^body\./, "");
+      if (
+        SAFE_FIELD_NAME_RE.test(normalizedField) &&
+        !validationFields.includes(normalizedField) &&
+        validationFields.length < 3
+      ) {
+        validationFields.push(normalizedField);
+      }
+    }
+
+    if (!errorReason) {
+      errorReason = readSafeToken(record.error);
+    }
+    if (!errorType) {
+      errorType = readSafeToken(record.error_type);
+    }
+    if (!providerLabel) {
+      const provider = readSafeToken(record.provider);
+      const model = readSafeToken(record.model);
+      if (provider && model) {
+        providerLabel = `${provider}:${model}`;
+      } else if (provider) {
+        providerLabel = provider;
+      }
+    }
+  }
+
+  return { invalidFields, validationFields, errorReason, errorType, providerLabel };
+}
+
 export function formatApiErrorForUser(error: ApiError): { message: string; requestId?: string } {
   const requestId = error.requestId;
 
   if (error.code === "HTTP_ERROR") {
+    const diag = extractSafeErrorDiagnostics(error.details);
+
     switch (error.backendCode) {
       case "VALIDATION_ERROR":
         return {
-          message: "Request validation failed. Check your brief or answers and try again.",
+          message:
+            diag.validationFields.length > 0
+              ? `Request validation failed (${diag.validationFields.join(", ")}). Check your brief or answers and try again.`
+              : "Request validation failed. Check your brief or answers and try again.",
           requestId,
         };
       case "NOT_FOUND":
@@ -156,11 +260,33 @@ export function formatApiErrorForUser(error: ApiError): { message: string; reque
             "This action is not allowed for the plan's current status. Please start a fresh brief.",
           requestId,
         };
-      case "UPSTREAM_UNAVAILABLE":
+      case "UPSTREAM_UNAVAILABLE": {
+        if (diag.invalidFields.length > 0) {
+          return {
+            message: `A planning model or upstream service returned invalid structured fields (${diag.invalidFields.join(", ")}). Please try rephrasing or retrying.`,
+            requestId,
+          };
+        }
+        if (
+          diag.errorReason === "timeout" ||
+          diag.errorType === "TimeoutError" ||
+          /timed out/i.test(error.message)
+        ) {
+          return {
+            message: `A planning model or upstream service timed out before responding${
+              diag.providerLabel ? ` (${diag.providerLabel})` : ""
+            }. Please retry.`,
+            requestId,
+          };
+        }
+        const safeTag = [diag.providerLabel, diag.errorType].filter(Boolean).join(" · ");
         return {
-          message: "A planning model or upstream service is temporarily unavailable. Please retry.",
+          message: safeTag
+            ? `A planning model or upstream service is temporarily unavailable (${safeTag}). Please retry.`
+            : "A planning model or upstream service is temporarily unavailable. Please retry.",
           requestId,
         };
+      }
       case "INTERNAL_ERROR":
         return {
           message: "An unexpected server error occurred while building the plan. Please retry.",
@@ -191,17 +317,22 @@ export function formatApiErrorForUser(error: ApiError): { message: string; reque
       return {
         message: "Unable to reach the CampaignOS backend. Check that the API server is running.",
       };
-    case "TIMEOUT":
+    case "TIMEOUT": {
+      const durationLabel = formatTimeoutDuration(error.message);
       return {
-        message: "The request timed out before the backend responded. Please retry.",
+        message: `The request timed out in the browser${
+          durationLabel ? ` after ${durationLabel}` : ""
+        } before the backend responded. Server processing may still complete — your text and prior draft were kept unchanged.`,
       };
+    }
     case "PARSE_ERROR":
       return {
         message: "The backend returned an unreadable JSON response.",
       };
     case "ABORTED":
       return {
-        message: "The request was cancelled.",
+        message:
+          "Request cancelled in the browser. Backend processing may still complete on the server; your text and prior plan were kept unchanged.",
       };
     default:
       return {
@@ -715,6 +846,9 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
       if (!result.ok) {
         if (result.error.code === "ABORTED") {
+          const formatted = formatApiErrorForUser(result.error);
+          setErrorState({ origin: "brief", message: formatted.message });
+          setUiStatus("error");
           return;
         }
         const formatted = formatApiErrorForUser(result.error);
@@ -793,6 +927,9 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
       if (!result.ok) {
         if (result.error.code === "ABORTED") {
+          const formatted = formatApiErrorForUser(result.error);
+          setErrorState({ origin: "clarification", message: formatted.message });
+          setUiStatus("needs_clarification");
           return null;
         }
         const formatted = formatApiErrorForUser(result.error);
@@ -855,6 +992,7 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
       if (!result.ok) {
         if (result.error.code === "ABORTED") {
+          setVerifyStatus("idle");
           return;
         }
         const formatted = formatApiErrorForUser(result.error);
@@ -1048,6 +1186,7 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
       if (!result.ok) {
         if (result.error.code === "ABORTED") {
+          setRefinementError(formatApiErrorForUser(result.error));
           return;
         }
         const formatted = formatApiErrorForUser(result.error);
@@ -1227,6 +1366,7 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
       if (!result.ok) {
         if (result.error.code === "ABORTED") {
+          setRefinementClarifyError(formatApiErrorForUser(result.error));
           return;
         }
         setRefinementClarifyError(formatApiErrorForUser(result.error));
@@ -1575,6 +1715,47 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     setWorkspaceView("brief");
   }, [plan, preEvaluationView]);
 
+  const cancelPlanRequest = useCallback(() => {
+    if (!inFlightRef.current) {
+      return;
+    }
+    const wasClarifying = uiStatus === "submitting_clarification";
+    planSeqRef.current += 1;
+    planAbortRef.current?.abort();
+    inFlightRef.current = false;
+    setErrorState({
+      origin: wasClarifying ? "clarification" : "brief",
+      message: formatApiErrorForUser({
+        code: "ABORTED",
+        message: "Request cancelled in the browser.",
+        status: null,
+      }).message,
+    });
+    setUiStatus(wasClarifying && plan?.status === "needs_clarification" ? "needs_clarification" : "error");
+  }, [plan?.status, uiStatus]);
+
+  const cancelRefinementRequest = useCallback(() => {
+    if (!refineInFlightRef.current) {
+      return;
+    }
+    const wasClarifying = isSubmittingRefinementClarification;
+    refineSeqRef.current += 1;
+    refineAbortRef.current?.abort();
+    refineInFlightRef.current = false;
+    const cancelMsg = formatApiErrorForUser({
+      code: "ABORTED",
+      message: "Request cancelled in the browser.",
+      status: null,
+    }).message;
+    if (wasClarifying) {
+      setIsSubmittingRefinementClarification(false);
+      setRefinementClarifyError({ message: cancelMsg });
+    } else {
+      setIsRefining(false);
+      setRefinementError({ message: cancelMsg });
+    }
+  }, [isSubmittingRefinementClarification]);
+
   const editBrief = useCallback(() => {
     planSeqRef.current += 1;
     refineSeqRef.current += 1;
@@ -1707,6 +1888,7 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     updateAnswer,
     submitBrief,
     submitClarification,
+    cancelPlanRequest,
     verifySavedPlan,
     switchToBrief,
     switchToPlan,
@@ -1721,6 +1903,7 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     clearStagedConstraints,
     selectRevisionIndex,
     submitRefinement,
+    cancelRefinementRequest,
     dismissRefinementClarification,
     updateRefinementClarifyAnswer,
     submitRefinementClarification,

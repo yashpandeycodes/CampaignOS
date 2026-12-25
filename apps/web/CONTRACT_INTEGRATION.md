@@ -41,16 +41,16 @@
 ## 4. Supported vs Unsupported API Operations
 
 ### Supported Centralized Services (`lib/services/`)
-| Service Method | HTTP Method & Path | Request Validator | Response Validator |
-| :--- | :--- | :--- | :--- |
-| `getHealth` | `GET /health` | — | `validateHealthResponse` (local companion schema) |
-| `listCreators` | `GET /api/v1/creators[?topic&platform]` | — | `validateCreatorListResponse` (local companion + `creator.schema.json`) |
-| `getCreator` | `GET /api/v1/creators/{creator_id}` | — | `validateCreatorProfile` (`creator.schema.json`) |
-| `createPlan` | `POST /api/v1/plans` | `validateCampaignPlanRequest` | `validateCampaignPlanResponse` |
-| `getPlan` | `GET /api/v1/plans/{plan_id}` | — | `validateCampaignPlanResponse` |
-| `clarifyPlan` | `POST /api/v1/plans/{plan_id}/clarify` | `validatePlanClarifyRequest` | `validateCampaignPlanResponse` |
-| `refinePlan` | `POST /api/v1/plans/{plan_id}/refine` | `validatePlanRefineRequest` | `validateCampaignPlanResponse` |
-| `approvePlan` | `POST /api/v1/plans/{plan_id}/approve` | `validatePlanApproveRequest` | `validateCampaignPlanResponse` |
+| Service Method | HTTP Method & Path | Timeout (`timeout-policy.ts`) | Request Validator | Response Validator |
+| :--- | :--- | :--- | :--- | :--- |
+| `getHealth` | `GET /health` | `5s` (`5_000ms`) | — | `validateHealthResponse` (local companion schema) |
+| `listCreators` | `GET /api/v1/creators[?topic&platform]` | `15s` (`15_000ms`) | — | `validateCreatorListResponse` (local companion + `creator.schema.json`) |
+| `getCreator` | `GET /api/v1/creators/{creator_id}` | `15s` (`15_000ms`) | — | `validateCreatorProfile` (`creator.schema.json`) |
+| `createPlan` | `POST /api/v1/plans` | `95s` (`95_000ms`) | `validateCampaignPlanRequest` | `validateCampaignPlanResponse` |
+| `getPlan` | `GET /api/v1/plans/{plan_id}` | `15s` (`15_000ms`) | — | `validateCampaignPlanResponse` |
+| `clarifyPlan` | `POST /api/v1/plans/{plan_id}/clarify` | `135s` (`135_000ms`) | `validatePlanClarifyRequest` | `validateCampaignPlanResponse` |
+| `refinePlan` | `POST /api/v1/plans/{plan_id}/refine` | `135s` (`135_000ms`) | `validatePlanRefineRequest` | `validateCampaignPlanResponse` |
+| `approvePlan` | `POST /api/v1/plans/{plan_id}/approve` | `15s` (`15_000ms`) | `validatePlanApproveRequest` | `validateCampaignPlanResponse` |
 
 ### Offline Evaluation Artifacts (`lib/validation/evaluation-validator.ts` & `lib/evaluation-adapter.ts`)
 - No evaluation HTTP endpoint exists in `backend/app/main.py` (`backend/app/services/evaluation.py` is Python-only).
@@ -112,6 +112,11 @@
       - Live `objective: "engagement"` (`plan_21aab32b9d56`) returned `objective_used: "maximize_engagement"`, `optimizer_status: "optimal"`, `total_spend_inr: 0`, `expected_cpv_inr: null`, `allocations: []` because the views-only CatBoost model yields `predicted_engagement_rate: null` (handled as `0.0` in optimizer scoring).
       - Empty-allocation refinement (`Cut budget to INR 100` → `plan_0d0f8f1db70c`, `status: "optimal"`, `total_spend_inr: 0`, `allocations: []`) and recovery (`Cut budget to 6 lakh, exclude cr_003` → `plan_388734648261`, `budget_inr: 600000`, `total_spend_inr: 540000`, `3` creators, `expected_cpv_inr: 1.21`).
     - Backend copy note for Member 2/4: in mixed runtime (`ml_is_mock: false`, `llm_is_mock: true`), `MockLLMClient.explain_plan` (`backend/app/services/llm_client.py:243,264,269`) still emits `"Mock draft plan..."`, `"using deterministic mock heuristic"`, and `"Phase 1–5 default..."` regardless of active `RealMLClient` and OR-Tools. Frontend preserves backend text verbatim while adding explicit per-layer attribution labels.
+15. **Phase 10C — Gemini REST Retry Bounds & Operation Timeout Policy (`5bc391d` / `7f94c01`):**
+    - `backend/app/services/gemini_client.py` executes REST calls with `responseSchema`, non-`thought` text extraction, fence stripping, `timeout_seconds=20.0`, and up to `1` transient retry (`attempt in range(2)`, `0.5s` delay on HTTP `429`/`500`/`502`/`503`/`504`, `TimeoutError`, or `URLError`), giving a `40.5s` worst-case bound per sequential LLM call.
+    - `backend/app/services/planner.py` eliminated duplicate `parse_goal` in `create_plan` (up to `2` sequential LLM calls + CatBoost + `<=5s` OR-Tools -> `~86s` max), whereas `clarify_plan` (`q_budget` path) and `refine_plan` (`parse_refinement` + `_generate_draft` without `pre_parsed_goal`) can still invoke up to `3` sequential LLM calls (`~126.5s` worst case).
+    - Frontend [timeout-policy.ts](file:///D:/CampaignOS/apps/web/lib/services/timeout-policy.ts) assigns `createPlan: 95_000ms` and `clarifyPlan`/`refinePlan: 135_000ms` (with zero auto-retries), while `ApiClient` preserves `DEFAULT_TIMEOUT_MS = 15_000` and falls back cleanly on non-positive or non-finite `timeoutMs`.
+    - `GroundedLLMClient` (`llm_client.py`) and `build_gemini_llm_client` emit safe structured `ErrorResponse` `details` (`invalid_fields`, `error_type`, `provider`, `model`, `field`), surfaced safely by `formatApiErrorForUser` in [use-campaign-intake.ts](file:///D:/CampaignOS/apps/web/lib/hooks/use-campaign-intake.ts) without assuming quota exhaustion or leaking URLs/keys/stack traces.
 
 ---
 

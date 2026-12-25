@@ -372,6 +372,7 @@ export function CampaignIntake({
               isSubmitting: intake.isRefining,
               integrationAvailable: intake.isBackendAvailable,
               onSubmit: intake.submitRefinement,
+              onCancel: intake.cancelRefinementRequest,
               pendingClarification: intake.refinementClarification,
               clarificationAnswers: intake.refinementClarifyAnswers,
               clarificationValidationErrors: intake.refinementClarifyValidationErrors,
@@ -400,6 +401,7 @@ export function CampaignIntake({
             answers={intake.answers}
             onAnswerChange={intake.updateAnswer}
             onSubmitAnswers={handleClarificationSubmit}
+            onCancel={intake.cancelPlanRequest}
             onEditBrief={handleEditBrief}
             onRetryHealth={intake.retryHealth}
             registerTextareaRef={(questionId, node) => {
@@ -424,6 +426,7 @@ export function CampaignIntake({
               value={intake.brief}
               onChange={intake.updateBrief}
               onSubmit={handleBriefSubmit}
+              onCancel={intake.cancelPlanRequest}
               onClear={handleClearBrief}
               onRetryHealth={intake.retryHealth}
               textareaRef={composerRef}
