@@ -8,10 +8,12 @@ import type {
   EvaluationSegmentMetrics,
   EvaluationValidationIssue,
   EvaluationValidationResult,
+  LlmBaselineResultsArtifact,
   ModelMetadataArtifact,
   SplitManifestArtifact,
   SplitName,
   ValidatedBacktestState,
+  ValidatedLlmBaselineState,
 } from "@/types/evaluation";
 
 const SPLIT_ORDER: readonly SplitName[] = ["train", "validation", "calibration", "test"];
@@ -301,6 +303,61 @@ const BACKTEST_REPORT_SCHEMA = {
   },
 } as const;
 
+const LLM_SUBSET_METRICS_SCHEMA = {
+  type: "object",
+  additionalProperties: true,
+  required: ["n_rows", "mae", "rmse", "wape"],
+  properties: {
+    n_rows: { type: "integer", minimum: 1 },
+    mae: NULLABLE_NON_NEG_NUMBER,
+    rmse: NULLABLE_NON_NEG_NUMBER,
+    wape: NULLABLE_NON_NEG_NUMBER,
+  },
+} as const;
+
+const LLM_BASELINE_SCHEMA = {
+  $id: "https://campaignos.local/schemas/llm_baseline_results.json",
+  type: "object",
+  additionalProperties: true,
+  required: [
+    "model",
+    "dataset_fingerprint",
+    "split",
+    "total_test_rows",
+    "requested_rows",
+    "evaluated_rows",
+    "failed_rows",
+    "sampling",
+    "features_provided",
+    "creator_names_sent",
+    "llm_baseline_metrics",
+    "same_subset_recent_mean_baseline",
+    "same_subset_recent_median_baseline",
+    "disclaimer",
+  ],
+  properties: {
+    model: { type: "string", minLength: 1 },
+    dataset_fingerprint: { type: "string", minLength: 16 },
+    split: { type: "string", minLength: 1 },
+    total_test_rows: { type: "integer", minimum: 1 },
+    requested_rows: { type: "integer", minimum: 1 },
+    evaluated_rows: { type: "integer", minimum: 0 },
+    failed_rows: { type: "integer", minimum: 0 },
+    sampling: { type: "string", minLength: 1 },
+    features_provided: {
+      type: "array",
+      minItems: 1,
+      uniqueItems: true,
+      items: { type: "string", minLength: 1 },
+    },
+    creator_names_sent: { type: "boolean" },
+    llm_baseline_metrics: LLM_SUBSET_METRICS_SCHEMA,
+    same_subset_recent_mean_baseline: LLM_SUBSET_METRICS_SCHEMA,
+    same_subset_recent_median_baseline: LLM_SUBSET_METRICS_SCHEMA,
+    disclaimer: { type: "string", minLength: 1 },
+  },
+} as const;
+
 function createEvaluationAjv(): Ajv2020 {
   const ajv = new Ajv2020({
     allErrors: true,
@@ -316,6 +373,7 @@ const validateMetricsSchema = evalAjv.compile(EVALUATION_METRICS_SCHEMA);
 const validateManifestSchema = evalAjv.compile(SPLIT_MANIFEST_SCHEMA);
 const validateMetadataSchema = evalAjv.compile(MODEL_METADATA_SCHEMA);
 const validateBacktestSchema = evalAjv.compile(BACKTEST_REPORT_SCHEMA);
+const validateLlmBaselineSchema = evalAjv.compile(LLM_BASELINE_SCHEMA);
 
 function formatAjvIssues(
   validator: ValidateFunction,
@@ -356,6 +414,7 @@ function assertFiniteRegressionMetrics(
   metrics: EvaluationRegressionMetrics | null | undefined,
   label: string,
   issues: EvaluationValidationIssue[],
+  artifact = "evaluation_metrics.json",
 ): void {
   if (!metrics) return;
   for (const key of ["mae", "rmse", "wape"] as const) {
@@ -363,7 +422,7 @@ function assertFiniteRegressionMetrics(
     if (val !== null && (!Number.isFinite(val) || val < 0)) {
       issues.push({
         code: "INVARIANT_ERROR",
-        artifact: "evaluation_metrics.json",
+        artifact,
         message: `${label}.${key} must be a non-negative finite number or null.`,
       });
     }
@@ -477,6 +536,128 @@ function validateBacktestSection(
     status: "ready",
     report,
     sourceLabel: "artifacts/ml/backtest_report.json",
+  };
+}
+
+function validateLlmBaselineSection(
+  rawLlmBaseline: unknown,
+  metrics: EvaluationMetricsArtifact,
+  metadata: ModelMetadataArtifact,
+): ValidatedLlmBaselineState {
+  if (rawLlmBaseline === null || rawLlmBaseline === undefined) {
+    return {
+      status: "missing",
+      reason: "LLM-only baseline results artifact is not present in this evaluation bundle.",
+    };
+  }
+
+  const issues: EvaluationValidationIssue[] = [];
+  scanForLocalPaths(rawLlmBaseline, "llm_baseline_results.json", issues);
+  if (!validateLlmBaselineSchema(rawLlmBaseline)) {
+    issues.push(...formatAjvIssues(validateLlmBaselineSchema, "llm_baseline_results.json"));
+    return {
+      status: "invalid",
+      reason: "LLM baseline results failed schema validation.",
+      issues,
+    };
+  }
+
+  const report = rawLlmBaseline as LlmBaselineResultsArtifact;
+
+  if (report.dataset_fingerprint !== metrics.dataset_fingerprint) {
+    issues.push({
+      code: "FINGERPRINT_MISMATCH",
+      artifact: "llm_baseline_results.json",
+      message: "LLM baseline dataset fingerprint does not match held-out evaluation metrics.",
+    });
+  }
+
+  if (report.split !== "test") {
+    issues.push({
+      code: "COHORT_MISMATCH",
+      artifact: "llm_baseline_results.json",
+      message: `LLM baseline split '${String(report.split)}' must equal 'test'.`,
+    });
+  }
+
+  if (report.total_test_rows !== metrics.test_overall_calibrated.n_rows) {
+    issues.push({
+      code: "COHORT_MISMATCH",
+      artifact: "llm_baseline_results.json",
+      message: `LLM baseline total_test_rows (${report.total_test_rows}) does not match held-out test split size (${metrics.test_overall_calibrated.n_rows}).`,
+    });
+  }
+
+  if (report.requested_rows > report.total_test_rows) {
+    issues.push({
+      code: "COHORT_MISMATCH",
+      artifact: "llm_baseline_results.json",
+      message: `Requested LLM sample (${report.requested_rows}) exceeds total test rows (${report.total_test_rows}).`,
+    });
+  }
+
+  if (report.evaluated_rows <= 0) {
+    issues.push({
+      code: "INVARIANT_ERROR",
+      artifact: "llm_baseline_results.json",
+      message: "LLM baseline must record at least one successfully evaluated row.",
+    });
+  }
+
+  if (report.evaluated_rows + report.failed_rows !== report.requested_rows) {
+    issues.push({
+      code: "INVARIANT_ERROR",
+      artifact: "llm_baseline_results.json",
+      message: `LLM evaluated (${report.evaluated_rows}) and failed (${report.failed_rows}) rows do not sum to requested_rows (${report.requested_rows}).`,
+    });
+  }
+
+  for (const [label, sub] of [
+    ["llm_baseline_metrics", report.llm_baseline_metrics],
+    ["same_subset_recent_mean_baseline", report.same_subset_recent_mean_baseline],
+    ["same_subset_recent_median_baseline", report.same_subset_recent_median_baseline],
+  ] as const) {
+    if (sub.n_rows !== report.evaluated_rows) {
+      issues.push({
+        code: "COHORT_MISMATCH",
+        artifact: "llm_baseline_results.json",
+        message: `${label}.n_rows (${sub.n_rows}) must match evaluated_rows (${report.evaluated_rows}).`,
+      });
+    }
+    assertFiniteRegressionMetrics(sub, label, issues, "llm_baseline_results.json");
+  }
+
+  if (report.creator_names_sent !== false) {
+    issues.push({
+      code: "PRIVACY_OR_PATH_LEAK",
+      artifact: "llm_baseline_results.json",
+      message: "LLM baseline must preserve creator privacy (creator_names_sent=false).",
+    });
+  }
+
+  const unapprovedFeatures = report.features_provided.filter(
+    (feature) => !metadata.features.includes(feature),
+  );
+  if (unapprovedFeatures.length > 0) {
+    issues.push({
+      code: "COHORT_MISMATCH",
+      artifact: "llm_baseline_results.json",
+      message: `LLM baseline includes features outside cutoff-safe model metadata features: ${unapprovedFeatures.join(", ")}.`,
+    });
+  }
+
+  if (issues.length > 0) {
+    return {
+      status: "invalid",
+      reason: issues.map((item) => item.message).join(" "),
+      issues,
+    };
+  }
+
+  return {
+    status: "ready",
+    report,
+    sourceLabel: "reports/llm_baseline_results.json",
   };
 }
 
@@ -643,14 +824,16 @@ export function validateEvaluationBundle(bundle: EvaluationArtifactBundle): Eval
 
   const totalPosts = SPLIT_ORDER.reduce((sum, key) => sum + manifest.split_counts[key], 0);
   const backtest = validateBacktestSection(bundle.backtestReport, metrics);
+  const llmBaseline = validateLlmBaselineSection(bundle.llmBaselineResults, metrics, metadata);
 
   const warnings: string[] = [
     `Legacy model_metadata.json omits an explicit model_data_cutoff field; cutoff (${derivedModelDataCutoffUtc}) is derived from max train/validation/calibration target observation bounds rather than trained_at.`,
   ];
-  if (backtest.status === "missing") {
+  if (backtest.status === "missing" || backtest.status === "invalid") {
     warnings.push(backtest.reason);
-  } else if (backtest.status === "invalid") {
-    warnings.push(backtest.reason);
+  }
+  if (llmBaseline.status === "missing" || llmBaseline.status === "invalid") {
+    warnings.push(llmBaseline.reason);
   }
 
   return {
@@ -659,6 +842,7 @@ export function validateEvaluationBundle(bundle: EvaluationArtifactBundle): Eval
     modelMetadata: metadata,
     splitManifest: manifest,
     backtest,
+    llmBaseline,
     derivedModelDataCutoffUtc,
     totalPosts,
     warnings,
@@ -667,6 +851,7 @@ export function validateEvaluationBundle(bundle: EvaluationArtifactBundle): Eval
       modelMetadata: "artifacts/ml/model_metadata.json",
       splitManifest: "data/processed/split_manifest.json",
       backtestReport: "artifacts/ml/backtest_report.json",
+      llmBaselineResults: "reports/llm_baseline_results.json",
     },
   };
 }

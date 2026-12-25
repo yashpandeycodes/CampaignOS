@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import campaignPlanExample from "../../../../contracts/examples/campaign_plan_response.example.json";
+import upstreamLlmBaselineResults from "../../../../reports/llm_baseline_results.json";
 import { CampaignIntake } from "@/components/campaign/campaign-intake";
 import { ModelEvaluationView } from "@/components/evaluation";
 import {
@@ -38,6 +39,7 @@ function cloneArtifacts() {
     backtestReport: Record<string, unknown>;
     modelMetadata: Record<string, unknown>;
     splitManifest: Record<string, unknown>;
+    llmBaselineResults: Record<string, unknown>;
   };
 }
 
@@ -92,6 +94,11 @@ describe("Phase 9 — ML Evaluation Artifact Validation & Adapter", () => {
     });
     expect(validated.derivedModelDataCutoffUtc).toBe("2018-04-22T23:59:59+00:00");
     expect(validated.backtest.status).toBe("ready");
+    expect(validated.llmBaseline.status).toBe("ready");
+    if (validated.llmBaseline.status === "ready") {
+      expect(validated.llmBaseline.report).toEqual(upstreamLlmBaselineResults);
+      expect(validated.llmBaseline.report.creator_names_sent).toBe(false);
+    }
   });
 
   it("rejects missing artifacts, fingerprint mismatches, cohort mismatches, model version drift, temporal overlap, and leaked local paths", () => {
@@ -193,10 +200,85 @@ describe("Phase 9 — ML Evaluation Artifact Validation & Adapter", () => {
       screen.getAllByText(/50 rows, which differs from the 821-row test cohort/i).length,
     ).toBeGreaterThanOrEqual(1);
   });
+
+  it("rejects inconsistent LLM counts, invalid metrics, fingerprint drift, and privacy violations without crashing CatBoost evaluation", () => {
+    const mismatchedCounts = cloneArtifacts();
+    mismatchedCounts.llmBaselineResults.failed_rows = 10;
+    const countCheck = validateEvaluationBundle(mismatchedCounts);
+    expect(countCheck.ok).toBe(true);
+    if (countCheck.ok) {
+      expect(countCheck.llmBaseline.status).toBe("invalid");
+      if (countCheck.llmBaseline.status === "invalid") {
+        expect(countCheck.llmBaseline.issues.some((i) => i.code === "INVARIANT_ERROR")).toBe(true);
+      }
+    }
+
+    const oversizedSample = cloneArtifacts();
+    oversizedSample.llmBaselineResults.requested_rows = 900;
+    const oversizedCheck = validateEvaluationBundle(oversizedSample);
+    expect(oversizedCheck.ok).toBe(true);
+    if (oversizedCheck.ok) {
+      expect(oversizedCheck.llmBaseline.status).toBe("invalid");
+    }
+
+    const subCohortDrift = cloneArtifacts();
+    (subCohortDrift.llmBaselineResults.same_subset_recent_mean_baseline as Record<string, unknown>).n_rows = 80;
+    const driftCheck = validateEvaluationBundle(subCohortDrift);
+    expect(driftCheck.ok).toBe(true);
+    if (driftCheck.ok) {
+      expect(driftCheck.llmBaseline.status).toBe("invalid");
+    }
+
+    const negativeMetric = cloneArtifacts();
+    (negativeMetric.llmBaselineResults.llm_baseline_metrics as Record<string, unknown>).mae = -5;
+    const metricCheck = validateEvaluationBundle(negativeMetric);
+    expect(metricCheck.ok).toBe(true);
+    if (metricCheck.ok) {
+      expect(metricCheck.llmBaseline.status).toBe("invalid");
+    }
+
+    const leakedNames = cloneArtifacts();
+    leakedNames.llmBaselineResults.creator_names_sent = true;
+    const privacyCheck = validateEvaluationBundle(leakedNames);
+    expect(privacyCheck.ok).toBe(true);
+    if (privacyCheck.ok) {
+      expect(privacyCheck.llmBaseline.status).toBe("invalid");
+      if (privacyCheck.llmBaseline.status === "invalid") {
+        expect(
+          privacyCheck.llmBaseline.issues.some((i) => i.code === "PRIVACY_OR_PATH_LEAK"),
+        ).toBe(true);
+      }
+    }
+
+    const badRenderModel = buildModelEvaluationViewModel(leakedNames, {
+      health: healthOk,
+      activePlan: null,
+    });
+    expect(badRenderModel.status).toBe("ready");
+    render(<ModelEvaluationView evaluation={badRenderModel} />);
+    expect(
+      screen.getByText(/LLM-only forecasting benchmark failed validation/i),
+    ).toBeInTheDocument();
+
+    const missingLlm = cloneArtifacts();
+    const missingModel = buildModelEvaluationViewModel(
+      {
+        evaluationMetrics: missingLlm.evaluationMetrics,
+        backtestReport: missingLlm.backtestReport,
+        modelMetadata: missingLlm.modelMetadata,
+        splitManifest: missingLlm.splitManifest,
+        llmBaselineResults: null,
+      },
+      { health: healthOk, activePlan: null },
+    );
+    expect(missingModel.status).toBe("ready");
+    render(<ModelEvaluationView evaluation={missingModel} />);
+    expect(screen.getAllByText(/LLM-only forecasting benchmark unavailable/i).length).toBeGreaterThanOrEqual(1);
+  });
 });
 
 describe("Phase 9 — ModelEvaluationView Scientific Rigor & Navigation Preservation", () => {
-  it("renders authoritative metrics, calibration, cold-start, temporal splits, 0/7 alignment, simulated backtest, and missing LLM baseline", () => {
+  it("renders authoritative CatBoost metrics, synchronized LLM subset benchmark with exact WAPE %, cohort separation, and limitations", () => {
     const model = buildModelEvaluationViewModel(DEFAULT_EVALUATION_ARTIFACTS, {
       health: healthOk,
       activePlan: originalDraft,
@@ -229,8 +311,32 @@ describe("Phase 9 — ModelEvaluationView Scientific Rigor & Navigation Preserva
     expect(screen.getAllByText("72.62%").length).toBeGreaterThan(0);
     expect(screen.getAllByText("↓ Lower is better").length).toBeGreaterThanOrEqual(3);
 
-    // LLM baseline unavailable
-    expect(screen.getAllByText(/LLM baseline evaluation unavailable/i).length).toBeGreaterThanOrEqual(1);
+    // Dedicated LLM-only forecasting benchmark (paired n = 82 subset only; strict separation from n = 821 CatBoost)
+    const llmRegion = screen.getByRole("region", { name: /LLM-only forecasting benchmark/i });
+    expect(
+      within(llmRegion).getByRole("heading", { level: 2, name: /LLM-only forecasting benchmark/i }),
+    ).toBeInTheDocument();
+    expect(within(llmRegion).getByText("gemini-3.1-flash-lite")).toBeInTheDocument();
+    expect(within(llmRegion).getByText(/82 \/ 100 \(82% completion\)/i)).toBeInTheDocument();
+    expect(within(llmRegion).getByText(/18 failed & excluded/i)).toBeInTheDocument();
+    expect(within(llmRegion).getByText(/creator_names_sent: false/i)).toBeInTheDocument();
+    expect(within(llmRegion).getByText(/not comparable to full-test CatBoost \(n = 821\)/i)).toBeInTheDocument();
+    expect(within(llmRegion).getAllByText("11,13,725.74").length).toBeGreaterThan(0);
+    expect(within(llmRegion).getAllByText("24,68,727.16").length).toBeGreaterThan(0);
+    expect(within(llmRegion).getAllByText("70.4055%").length).toBeGreaterThan(0);
+    expect(within(llmRegion).getAllByText("72.3821%").length).toBeGreaterThan(0);
+    expect(within(llmRegion).getAllByText("70.9743%").length).toBeGreaterThan(0);
+    expect(within(llmRegion).getAllByText(/Same-subset recent mean baseline/i).length).toBeGreaterThanOrEqual(4);
+    expect(within(llmRegion).getAllByText(/Same-subset recent median baseline/i).length).toBeGreaterThanOrEqual(4);
+    expect(within(llmRegion).getAllByText("No (point estimate only)").length).toBe(3);
+
+    // Ensure no shared CatBoost-vs-Gemini leaderboard exists in either benchmark table
+    const catboostRegion = screen.getByRole("region", {
+      name: /Historical baseline & CatBoost ML comparison/i,
+    });
+    expect(within(catboostRegion).queryByText(/gemini-3\.1-flash-lite/i)).not.toBeInTheDocument();
+    const llmTable = within(llmRegion).getByRole("table");
+    expect(within(llmTable).queryByText(/CatBoost/i)).not.toBeInTheDocument();
 
     // Conformal coverage & cold start gap
     expect(screen.getAllByText("75.88%").length).toBeGreaterThan(0);

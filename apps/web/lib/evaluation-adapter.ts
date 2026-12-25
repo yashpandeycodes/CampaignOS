@@ -1,5 +1,6 @@
 import backtestReportJson from "@/data/ml-evidence/backtest_report.json";
 import evaluationMetricsJson from "@/data/ml-evidence/evaluation_metrics.json";
+import llmBaselineResultsJson from "@/data/ml-evidence/llm_baseline_results.json";
 import modelMetadataJson from "@/data/ml-evidence/model_metadata.json";
 import splitManifestJson from "@/data/ml-evidence/split_manifest.json";
 import { formatWapeRate } from "@/lib/formatters";
@@ -15,6 +16,7 @@ import type {
   SplitName,
   ValidatedBacktestState,
   ValidatedEvaluationBundle,
+  ValidatedLlmBaselineState,
 } from "@/types/evaluation";
 
 export const DEFAULT_EVALUATION_ARTIFACTS: EvaluationArtifactBundle = {
@@ -22,10 +24,11 @@ export const DEFAULT_EVALUATION_ARTIFACTS: EvaluationArtifactBundle = {
   backtestReport: backtestReportJson,
   modelMetadata: modelMetadataJson,
   splitManifest: splitManifestJson,
+  llmBaselineResults: llmBaselineResultsJson,
 };
 
 export interface BaselineMetricBarItem {
-  id: "catboost" | "recent_median" | "recent_mean";
+  id: "catboost" | "recent_median" | "recent_mean" | "llm";
   label: string;
   role: "model" | "baseline";
   value: number | null;
@@ -164,16 +167,133 @@ export function buildCreatorAlignmentStatus(): CreatorAlignmentStatus {
   };
 }
 
-export function buildLlmBaselineStatus(): LlmBaselineStatus {
+const RUNTIME_LLM_BOUNDARY_NOTE =
+  "Existing backend Gemini / MockLLM / GroundedLLM adapters only parse goals, parse refinement instructions, and explain optimizer allocations; they do not predict views or generate prediction intervals in live campaign plans.";
+
+export function buildLlmBaselineStatus(validatedLlm?: ValidatedLlmBaselineState): LlmBaselineStatus {
+  if (!validatedLlm || validatedLlm.status === "missing") {
+    return {
+      status: "missing",
+      available: false,
+      statusLabel: "LLM baseline evaluation unavailable",
+      reason:
+        validatedLlm?.reason ??
+        "No validated LLM-only forecasting benchmark artifact is present in this evaluation bundle.",
+      note: RUNTIME_LLM_BOUNDARY_NOTE,
+    };
+  }
+
+  if (validatedLlm.status === "invalid") {
+    return {
+      status: "invalid",
+      available: false,
+      statusLabel: "LLM baseline evaluation invalid",
+      reason: validatedLlm.reason,
+      issues: validatedLlm.issues,
+      note: RUNTIME_LLM_BOUNDARY_NOTE,
+    };
+  }
+
+  const r = validatedLlm.report;
+  const rowsInput = [
+    {
+      id: "llm" as const,
+      label: `Gemini (${r.model})`,
+      role: "model" as const,
+      metrics: r.llm_baseline_metrics,
+    },
+    {
+      id: "recent_median" as const,
+      label: "Same-subset recent median baseline",
+      role: "baseline" as const,
+      metrics: r.same_subset_recent_median_baseline,
+    },
+    {
+      id: "recent_mean" as const,
+      label: "Same-subset recent mean baseline",
+      role: "baseline" as const,
+      metrics: r.same_subset_recent_mean_baseline,
+    },
+  ];
+
+  const maeBars = buildMetricBars(
+    rowsInput.map((row) => ({
+      id: row.id,
+      label: row.label,
+      role: row.role,
+      value: row.metrics.mae,
+    })),
+    (val) => formatBenchmarkViews(val, 2),
+  ) as Extract<LlmBaselineStatus, { status: "ready" }>["maeBars"];
+
+  const rmseBars = buildMetricBars(
+    rowsInput.map((row) => ({
+      id: row.id,
+      label: row.label,
+      role: row.role,
+      value: row.metrics.rmse,
+    })),
+    (val) => formatBenchmarkViews(val, 2),
+  ) as Extract<LlmBaselineStatus, { status: "ready" }>["rmseBars"];
+
+  const wapeBars = buildMetricBars(
+    rowsInput.map((row) => ({
+      id: row.id,
+      label: row.label,
+      role: row.role,
+      value: row.metrics.wape,
+    })),
+    (val) => formatWapeRate(val, 4),
+  ) as Extract<LlmBaselineStatus, { status: "ready" }>["wapeBars"];
+
+  const llmWinsMae = maeBars.find((b) => b.id === "llm")?.isLowest === true;
+  const llmWinsRmse = rmseBars.find((b) => b.id === "llm")?.isLowest === true;
+  const llmWinsWape = wapeBars.find((b) => b.id === "llm")?.isLowest === true;
+  const llmLowestAcrossAll = llmWinsMae && llmWinsRmse && llmWinsWape;
+
+  const maeWinner = maeBars.find((b) => b.isLowest)?.label;
+  const rmseWinner = rmseBars.find((b) => b.isLowest)?.label;
+  const wapeWinner = wapeBars.find((b) => b.isLowest)?.label;
+
+  let comparisonBadge = "Mixed across MAE, RMSE & WAPE (n = " + r.evaluated_rows + " subset)";
+  let comparisonSummary = `Mixed point-accuracy results on the paired ${r.evaluated_rows}-row evaluated subset — inspect MAE, RMSE, and WAPE individually.`;
+
+  if (llmLowestAcrossAll) {
+    comparisonBadge = `Gemini lowest on paired n = ${r.evaluated_rows} subset`;
+    comparisonSummary = `On the ${r.evaluated_rows} successfully evaluated rows (of ${r.requested_rows} requested), ${r.model} records lower point error (MAE, RMSE, and WAPE) than naive recent-mean and recent-median baselines evaluated on the same ${r.evaluated_rows}-row subset. This point-only result excludes the ${r.failed_rows} failed rows and is not directly comparable to full-test (n = ${r.total_test_rows}) CatBoost metrics.`;
+  } else if (maeWinner && maeWinner === rmseWinner && maeWinner === wapeWinner) {
+    comparisonBadge = `${maeWinner} leads paired n = ${r.evaluated_rows} subset`;
+    comparisonSummary = `On the ${r.evaluated_rows}-row evaluated subset, ${maeWinner} records lower MAE, RMSE, and WAPE than the competing estimators evaluated on the same rows.`;
+  }
+
   return {
-    available: false,
-    statusLabel: "LLM baseline evaluation unavailable",
-    reason:
-      "No held-out LLM-only view forecasting or creator selection benchmark has been run or committed in repository evaluation artifacts.",
-    pendingHandoff:
-      "Requires Member 1B & Member 4 to evaluate an LLM-only baseline on the identical 821-post held-out test split (2018-04-23 to 2018-06-14 UTC).",
-    note:
-      "Existing backend Gemini / MockLLM / GroundedLLM adapters only parse goals and explain optimizer allocations; explanation quality is not a substitute for an ML forecasting baseline.",
+    status: "ready",
+    available: true,
+    statusLabel: `Evaluated · ${r.evaluated_rows} / ${r.requested_rows} completed`,
+    sourceLabel: validatedLlm.sourceLabel,
+    model: r.model,
+    datasetFingerprint: r.dataset_fingerprint,
+    split: r.split,
+    totalTestRows: r.total_test_rows,
+    requestedRows: r.requested_rows,
+    evaluatedRows: r.evaluated_rows,
+    failedRows: r.failed_rows,
+    completionRatePct: (r.evaluated_rows / r.requested_rows) * 100,
+    sampleShareOfTestPct: (r.evaluated_rows / r.total_test_rows) * 100,
+    sampling: r.sampling,
+    featuresProvided: [...r.features_provided],
+    creatorNamesSent: r.creator_names_sent,
+    disclaimer: r.disclaimer,
+    rawLlmMetrics: r.llm_baseline_metrics,
+    rawRecentMeanMetrics: r.same_subset_recent_mean_baseline,
+    rawRecentMedianMetrics: r.same_subset_recent_median_baseline,
+    maeBars,
+    rmseBars,
+    wapeBars,
+    comparisonSummary,
+    comparisonBadge,
+    llmLowestAcrossAll,
+    runtimeBoundaryNote: RUNTIME_LLM_BOUNDARY_NOTE,
   };
 }
 
@@ -430,7 +550,6 @@ export function buildModelEvaluationViewModel(
   },
 ): ModelEvaluationViewModel {
   const creatorAlignment = buildCreatorAlignmentStatus();
-  const llmBaseline = buildLlmBaselineStatus();
   const validation = validateEvaluationBundle(artifactsInput);
 
   if (!validation.ok) {
@@ -439,9 +558,11 @@ export function buildModelEvaluationViewModel(
       issues: validation.issues,
       runtimeContext: buildRuntimeEvaluationContext(options?.health, options?.activePlan, null),
       creatorAlignment,
-      llmBaseline,
+      llmBaseline: buildLlmBaselineStatus(),
     };
   }
+
+  const llmBaseline = buildLlmBaselineStatus(validation.llmBaseline);
 
   const metrics = validation.evaluationMetrics;
   const meta = validation.modelMetadata;

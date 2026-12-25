@@ -1,6 +1,6 @@
 # CampaignOS Frontend — Phase Status (`apps/web/`)
 
-## Current Status: Phase 11 Responsive Design, UI/UX Polish & Accessibility Complete (Manual Real-Browser Viewport Check Pending User Run)
+## Current Status: Final Integration Patch — LLM Baseline Evidence Synchronization Complete (Ready for Final Merge Review)
 
 ### Phase 0A — Read-Only Repository Inspection
 - **Status:** Done (approved).
@@ -118,3 +118,14 @@
   - **Tests:** Added `tests/workspace/responsive-and-accessibility.test.tsx` (7 tests) verifying 8-hue zero-collision creator mapping, heading hierarchy, screen-reader header status, Tooltip Escape isolation, Drawer dialog + detached-trigger focus fallback, whisker `bg-border-control` rendering, and workspace section ordering.
 - **Pending Verification (User Action Needed):**
   - Real-browser visual responsive check across `320px`, `375px`, `390px`, `430px`, `768px`, `1024px`, `1280px`, `1440px`, and `1920px` viewports alongside live backend/Gemini walkthrough.
+
+### Final Integration Patch — LLM Baseline Evidence Synchronization (`apps/web/` Only)
+- **Status:** Complete and verified (`contracts:verify`, `evidence:verify`, `typecheck`, `lint`, `vitest`, `next build`), synchronized with latest `origin/main` merge (`4f1aeda` / HEAD `a683a48`).
+- **Delivered:**
+  - `scripts/sync-ml-evidence.mjs` & `data/ml-evidence/llm_baseline_results.json`: extended allowlisted evidence sync and `--check` (including JSON validity + extra-file checks) from 4 to **5 artifacts** by incorporating `reports/llm_baseline_results.json` unchanged.
+  - `types/evaluation.ts`, `lib/validation/evaluation-validator.ts`, & `lib/evaluation-adapter.ts`: added schema and semantic validation for `llm_baseline_results.json` (`dataset_fingerprint` parity with `evaluation_metrics.json`, `split === "test"`, `total_test_rows === 821`, `requested_rows <= total_test_rows`, `evaluated_rows + failed_rows === requested_rows` -> `82 + 18 === 100`, matching `n_rows === 82` across all three same-subset metrics, `creator_names_sent === false`, cutoff-safe feature parity with `model_metadata.json`, non-negative finite errors, exact WAPE ratios `0.704055` / `0.723821` / `0.709743` converted cleanly to percentages, and local path leakage guards).
+  - `components/evaluation/model-evaluation-view.tsx`: replaced the outdated `"LLM baseline evaluation unavailable"` block with a dedicated standalone `"LLM-only forecasting benchmark"` panel separated strictly from the `n = 821` CatBoost panel. Surfaces scope (`gemini-3.1-flash-lite`, `deterministic_evenly_spaced`), completion rate (`82 / 100 = 82%`, explicitly distinguished from accuracy), `18` failed/excluded row caveat & selection bias notice, `creator_names_sent: false` privacy & 6 pre-publication feature chips, verbatim artifact disclaimer, paired `n = 82` comparison against same-subset recent mean/median only (never ranking against `n = 821` CatBoost), dynamic methodology limitation text, provenance audit entry, and graceful `missing`/`invalid` fallback states.
+  - `tests/evaluation/model-evaluation.test.tsx`: added/updated tests verifying 5-artifact validation, invalid count/cohort/metric/privacy rejection, exact WAPE percentages (`70.4055%`, `72.3821%`, `70.9743%`), same-subset comparisons without CatBoost-vs-Gemini cross-ranking, partial-sample caveats, missing/malformed handling, and upstream parity.
+- **Remaining Upstream & Manual Verification Notes:**
+  - `reports/DEMO_AND_PRIVACY_CHECKLIST.md` (`reports/`, Member 4 ownership) still has `[ ] Baseline 2 (LLM guessing from same features)` unchecked despite `reports/llm_baseline_results.json` and `reports/FINAL_REPORT.md` containing the benchmark; `scripts/run_llm_baseline.py` also reflects an older output shape than the richer committed `reports/llm_baseline_results.json` (left untouched due to strict `apps/web/` ownership).
+  - Real-browser visual inspection remains pending user manual verification outside sandbox.

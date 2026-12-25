@@ -15,7 +15,6 @@ import {
   Alert,
   Badge,
   Button,
-  Divider,
   EmptyState,
   ErrorState,
   Panel,
@@ -384,15 +383,26 @@ function EvaluationBody({
         </PanelContent>
       </Panel>
 
-      {/* 2. Historical Baseline & LLM-Only Baseline Comparison */}
-      <Panel padding="md" className="sm:p-6" aria-labelledby="eval-baselines-heading">
+      {/* 2. Historical Baseline & CatBoost ML Comparison */}
+      <Panel
+        role="region"
+        padding="md"
+        className="sm:p-6"
+        aria-labelledby="eval-baselines-heading"
+      >
         <PanelHeader>
-          <PanelTitle as="h2" id="eval-baselines-heading">
-            Historical baseline &amp; LLM comparison
-          </PanelTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <PanelTitle as="h2" id="eval-baselines-heading">
+              Historical baseline &amp; CatBoost ML comparison
+            </PanelTitle>
+            <Badge variant="neutral" size="sm" className="tabular-nums">
+              Full test split · n = {formatBenchmarkViews(metrics.test_overall_calibrated.n_rows)}
+            </Badge>
+          </div>
           <PanelDescription>
-            Held-out point accuracy of CatBoost P50 against simple historical estimators. For MAE,
-            RMSE, and WAPE, lower numbers indicate smaller prediction error.
+            Held-out point accuracy of CatBoost P50 against simple historical estimators across the
+            complete {formatBenchmarkViews(metrics.test_overall_calibrated.n_rows)}-row test split.
+            For MAE, RMSE, and WAPE, lower numbers indicate smaller prediction error.
           </PanelDescription>
         </PanelHeader>
 
@@ -487,42 +497,271 @@ function EvaluationBody({
               </TabsContent>
             ))}
           </Tabs>
+        </PanelContent>
+      </Panel>
 
-          <Divider />
-
-          {/* LLM-Only Baseline Comparison */}
-          <div className="space-y-3" aria-labelledby="llm-baseline-heading">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-review-accent" aria-hidden="true" />
-                <h3 id="llm-baseline-heading" className="font-heading text-sm font-semibold text-foreground">
-                  LLM-only baseline comparison
-                </h3>
-              </div>
-              <Badge variant="review" size="sm">
+      {/* 2B. Standalone LLM-Only Forecasting Benchmark */}
+      <Panel
+        role="region"
+        padding="md"
+        className="sm:p-6"
+        aria-labelledby="eval-llm-benchmark-heading"
+      >
+        <PanelHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <Sparkles className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              <PanelTitle as="h2" id="eval-llm-benchmark-heading">
+                LLM-only forecasting benchmark
+              </PanelTitle>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={llmBaseline.status === "ready" ? "review" : "neutral"} size="sm">
                 {llmBaseline.statusLabel}
               </Badge>
+              {llmBaseline.status === "ready" ? (
+                <Badge variant="neutral" size="sm">
+                  Paired n = {llmBaseline.evaluatedRows} subset only
+                </Badge>
+              ) : null}
             </div>
-
-            <Alert
-              variant="info"
-              icon={<Info className="mt-0.5 h-4 w-4 shrink-0 text-info-text" aria-hidden="true" />}
-              title={llmBaseline.statusLabel}
-              description={llmBaseline.reason}
-            >
-              <div className="mt-2 space-y-1 text-xs text-secondary-text">
-                <p>
-                  <strong className="font-medium text-foreground">Pending handoff:</strong>{" "}
-                  {llmBaseline.pendingHandoff}
-                </p>
-                <p>
-                  <strong className="font-medium text-foreground">Adapter boundary:</strong>{" "}
-                  {llmBaseline.note} (Current runtime <code className="font-mono">llm_mode</code>:{" "}
-                  <code className="font-mono">{runtimeContext.runtimeLlmMode}</code>).
-                </p>
-              </div>
-            </Alert>
           </div>
+          <PanelDescription>
+            Offline prompt-only view prediction benchmark evaluated on anonymized pre-publication
+            features. Strictly separated from full-split (n ={" "}
+            {formatBenchmarkViews(metrics.test_overall_calibrated.n_rows)}) CatBoost metrics.
+          </PanelDescription>
+        </PanelHeader>
+
+        <PanelContent className="space-y-5">
+          {llmBaseline.status === "missing" ? (
+            <div className="space-y-3">
+              <EmptyState
+                headingAs="h3"
+                icon={<Sparkles className="h-5 w-5" aria-hidden="true" />}
+                title="LLM-only forecasting benchmark unavailable"
+                description={llmBaseline.reason}
+              />
+              <Alert
+                variant="info"
+                icon={<Info className="mt-0.5 h-4 w-4 shrink-0 text-info-text" aria-hidden="true" />}
+                title="Runtime LLM role remains distinct from view forecasting"
+                description={`${llmBaseline.note} (Current runtime llm_mode: ${runtimeContext.runtimeLlmMode}).`}
+              />
+            </div>
+          ) : llmBaseline.status === "invalid" ? (
+            <ErrorState
+              headingAs="h3"
+              title="LLM-only forecasting benchmark failed validation"
+              message={llmBaseline.reason}
+              details={llmBaseline.issues
+                .map((issue) => `${issue.code}: ${issue.message}`)
+                .join(" | ")}
+            />
+          ) : (
+            <>
+              <Alert
+                variant="review"
+                icon={
+                  <AlertTriangle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-review-accent"
+                    aria-hidden="true"
+                  />
+                }
+                title={`Partial sample (${llmBaseline.evaluatedRows} of ${llmBaseline.requestedRows} evaluated; ${llmBaseline.failedRows} failed) — not comparable to full-test CatBoost (n = ${llmBaseline.totalTestRows})`}
+                description={`Metrics describe only the ${llmBaseline.evaluatedRows} successfully evaluated rows (${llmBaseline.completionRatePct.toFixed(0)}% completion) from a deterministic ${llmBaseline.requestedRows}-row sample of the ${llmBaseline.totalTestRows}-row held-out test split. Because ${llmBaseline.failedRows} requested evaluations failed and are excluded, selection bias may affect these point estimates. Compare ${llmBaseline.model} strictly against recent mean and recent median computed on this identical ${llmBaseline.evaluatedRows}-row subset — never rank against full-test ${metrics.model_name} (n = ${llmBaseline.totalTestRows}).`}
+              />
+
+              {/* Scope, Completion, Cohort & Privacy Cards */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="min-w-0 rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
+                  <p className="text-xs text-muted-text">Evaluated model &amp; sample</p>
+                  <p className="mt-1 break-words font-mono text-sm font-semibold text-foreground">
+                    {llmBaseline.model}
+                  </p>
+                  <p className="mt-1 text-xs text-secondary-text">
+                    Split: <code className="font-mono">{llmBaseline.split}</code> (
+                    {formatBenchmarkViews(llmBaseline.totalTestRows)} held-out rows) ·{" "}
+                    <code className="break-all font-mono">{llmBaseline.sampling}</code>
+                  </p>
+                </div>
+
+                <div className="min-w-0 rounded-[var(--radius-md)] border border-review-border bg-review-tint/60 p-3.5">
+                  <p className="text-xs text-muted-text">Evaluation completion</p>
+                  <p className="mt-1 tabular-nums text-sm font-semibold text-foreground">
+                    {llmBaseline.evaluatedRows} / {llmBaseline.requestedRows} (
+                    {llmBaseline.completionRatePct.toFixed(0)}% completion)
+                  </p>
+                  <p className="mt-1 text-xs text-secondary-text">
+                    {llmBaseline.failedRows} failed &amp; excluded · completion rate is distinct from
+                    prediction accuracy
+                  </p>
+                </div>
+
+                <div className="min-w-0 rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
+                  <p className="text-xs text-muted-text">Cohort &amp; uncertainty scope</p>
+                  <p className="mt-1 text-sm font-semibold text-foreground">
+                    Point estimates only
+                  </p>
+                  <p className="mt-1 text-xs text-secondary-text">
+                    Covers {llmBaseline.sampleShareOfTestPct.toFixed(1)}% of test split · no
+                    calibrated P10–P90 intervals
+                  </p>
+                </div>
+
+                <div className="min-w-0 rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
+                  <p className="text-xs text-muted-text">Creator privacy disclosure</p>
+                  <p className="mt-1 font-mono text-sm font-semibold text-foreground">
+                    creator_names_sent: {String(llmBaseline.creatorNamesSent)}
+                  </p>
+                  <p className="mt-1 text-xs text-secondary-text">
+                    {llmBaseline.featuresProvided.length} pre-publication features only · zero
+                    creator names or targets sent
+                  </p>
+                </div>
+              </div>
+
+              {/* Same-Subset Metric Comparison (n = 82) */}
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-border bg-subtle px-3.5 py-2.5 text-xs">
+                  <h3 className="font-heading text-xs font-semibold text-foreground">
+                    Paired same-subset comparison (n = {llmBaseline.evaluatedRows} evaluated rows)
+                  </h3>
+                  <Badge
+                    variant={llmBaseline.llmLowestAcrossAll ? "accent" : "review"}
+                    size="sm"
+                  >
+                    {llmBaseline.comparisonBadge}
+                  </Badge>
+                </div>
+
+                <p className="text-xs leading-relaxed text-secondary-text">
+                  {llmBaseline.comparisonSummary}
+                </p>
+
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                  <MetricComparisonGroup
+                    title="MAE (Mean Absolute Error)"
+                    subtitle={`Paired n = ${llmBaseline.evaluatedRows} subset · views`}
+                    items={llmBaseline.maeBars}
+                  />
+                  <MetricComparisonGroup
+                    title="RMSE (Root Mean Squared Error)"
+                    subtitle={`Paired n = ${llmBaseline.evaluatedRows} subset · views`}
+                    items={llmBaseline.rmseBars}
+                  />
+                  <MetricComparisonGroup
+                    title="WAPE (Weighted Abs. % Error)"
+                    subtitle={`Paired n = ${llmBaseline.evaluatedRows} subset · ratio × 100%`}
+                    items={llmBaseline.wapeBars}
+                  />
+                </div>
+
+                <div className="overflow-x-auto rounded-[var(--radius-md)] border border-border">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <caption className="sr-only">
+                      Same-subset (n = {llmBaseline.evaluatedRows}) point prediction error metrics
+                      comparing {llmBaseline.model} with recent mean and recent median baselines
+                    </caption>
+                    <thead>
+                      <tr className="border-b border-border bg-subtle text-muted-text">
+                        <th scope="col" className="px-3.5 py-2.5 font-medium">
+                          Estimator (n = {llmBaseline.evaluatedRows} subset)
+                        </th>
+                        <th scope="col" className="px-3.5 py-2.5 text-right font-medium">
+                          MAE (views ↓)
+                        </th>
+                        <th scope="col" className="px-3.5 py-2.5 text-right font-medium">
+                          RMSE (views ↓)
+                        </th>
+                        <th scope="col" className="px-3.5 py-2.5 text-right font-medium">
+                          WAPE (↓)
+                        </th>
+                        <th scope="col" className="px-3.5 py-2.5 font-medium">
+                          Calibrated interval?
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border bg-surface">
+                      {llmBaseline.maeBars.map((row, idx) => {
+                        const rmseRow = llmBaseline.rmseBars[idx];
+                        const wapeRow = llmBaseline.wapeBars[idx];
+                        return (
+                          <tr key={row.id}>
+                            <td className="px-3.5 py-2.5 font-medium text-foreground">
+                              {row.label}
+                            </td>
+                            <td className="whitespace-nowrap px-3.5 py-2.5 text-right tabular-nums text-foreground">
+                              {row.formattedValue}
+                            </td>
+                            <td className="whitespace-nowrap px-3.5 py-2.5 text-right tabular-nums text-foreground">
+                              {rmseRow?.formattedValue ?? "Unavailable"}
+                            </td>
+                            <td className="whitespace-nowrap px-3.5 py-2.5 text-right tabular-nums text-foreground">
+                              {wapeRow?.formattedValue ?? "Unavailable"}
+                            </td>
+                            <td className="whitespace-nowrap px-3.5 py-2.5 text-secondary-text">
+                              No (point estimate only)
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Methodology, Privacy, Cold-Start Handling & Limitations */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className="min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 text-xs">
+                  <h3 className="font-heading text-xs font-semibold uppercase tracking-wide text-muted-text">
+                    Pre-publication inputs &amp; privacy
+                  </h3>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {llmBaseline.featuresProvided.map((feat) => (
+                      <Badge key={feat} variant="neutral" size="sm" className="font-mono">
+                        {feat}
+                      </Badge>
+                    ))}
+                  </div>
+                  <p className="mt-2.5 break-words leading-relaxed text-secondary-text">
+                    <strong className="font-medium text-foreground">Source disclaimer:</strong>{" "}
+                    {llmBaseline.disclaimer}
+                  </p>
+                  <p className="mt-2 break-all font-mono text-[11px] text-muted-text">
+                    Source: {llmBaseline.sourceLabel} · Dataset SHA-256:{" "}
+                    {llmBaseline.datasetFingerprint}
+                  </p>
+                </div>
+
+                <div className="min-w-0 rounded-[var(--radius-md)] border border-border bg-surface p-4 text-xs">
+                  <h3 className="font-heading text-xs font-semibold uppercase tracking-wide text-muted-text">
+                    Partial-evaluation &amp; runtime caveats
+                  </h3>
+                  <ul className="mt-2 list-disc space-y-1.5 pl-4 leading-relaxed text-secondary-text">
+                    <li>
+                      <strong className="font-medium text-foreground">Incomplete subset:</strong>{" "}
+                      {llmBaseline.failedRows} of {llmBaseline.requestedRows} requested predictions
+                      failed and are omitted from MAE/RMSE/WAPE, introducing possible selection
+                      bias across the {llmBaseline.evaluatedRows}-row cohort.
+                    </li>
+                    <li>
+                      <strong className="font-medium text-foreground">Cohort boundary:</strong>{" "}
+                      Do not compare n = {llmBaseline.evaluatedRows} subset error directly against
+                      the full n = {llmBaseline.totalTestRows} held-out CatBoost split or rank them
+                      as equivalent populations.
+                    </li>
+                    <li>
+                      <strong className="font-medium text-foreground">Live planning separation:</strong>{" "}
+                      {llmBaseline.runtimeBoundaryNote} (Active runtime{" "}
+                      <code className="font-mono">llm_mode</code>:{" "}
+                      <code className="font-mono">{runtimeContext.runtimeLlmMode}</code>).
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </>
+          )}
         </PanelContent>
       </Panel>
 
@@ -1047,9 +1286,20 @@ function EvaluationBody({
                   aria-hidden="true"
                 />
                 <span>
-                  Catalog alignment &amp; LLM baseline pending: 0 / {creatorAlignment.backendCatalogCreators}{" "}
-                  simulated catalog IDs match historical IDs, and no LLM-only forecasting baseline has
-                  been evaluated.
+                  Catalog identity alignment pending: 0 / {creatorAlignment.backendCatalogCreators}{" "}
+                  simulated catalog IDs match historical channel IDs, so active live CatBoost calls
+                  default to cold-start inference.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <AlertTriangle
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-review-accent"
+                  aria-hidden="true"
+                />
+                <span>
+                  {llmBaseline.status === "ready"
+                    ? `Partial LLM baseline scope: ${llmBaseline.model} completed ${llmBaseline.evaluatedRows} of ${llmBaseline.requestedRows} sampled test rows (${llmBaseline.failedRows} failed) without prediction intervals and is benchmarked only on its paired n = ${llmBaseline.evaluatedRows} subset.`
+                    : `LLM-only forecasting baseline (${llmBaseline.status}): ${llmBaseline.reason}`}
                 </span>
               </li>
             </ul>
@@ -1089,6 +1339,14 @@ function EvaluationBody({
                   {backtest.status === "ready"
                     ? bundle.sourceLabels.backtestReport
                     : `${bundle.sourceLabels.backtestReport} (${backtest.status})`}
+                </dd>
+              </div>
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
+                <dt className="text-muted-text">LLM baseline source</dt>
+                <dd className="break-all text-left font-mono text-foreground sm:text-right">
+                  {llmBaseline.status === "ready"
+                    ? bundle.sourceLabels.llmBaselineResults
+                    : `${bundle.sourceLabels.llmBaselineResults} (${llmBaseline.status})`}
                 </dd>
               </div>
               <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
