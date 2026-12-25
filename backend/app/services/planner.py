@@ -28,7 +28,7 @@ from backend.app.schemas.plan import (
     ClarifyingQuestion,
     PlanMetadata,
 )
-from backend.app.services.llm_client import LLMClientProtocol
+from backend.app.services.llm_client import GroundedLLMClient, LLMClientProtocol
 from backend.app.services.ml_client import MLClientProtocol
 from backend.app.services.optimizer import BudgetOptimizerProtocol
 from backend.app.storage.memory_store import MemoryStore, PlanContext
@@ -182,13 +182,23 @@ class PlannerService:
         if not disagreements and prelim_disagreements:
             disagreements = prelim_disagreements
 
-        explanation = self._llm_client.explain_plan(
-            interpreted_goal=interpreted,
-            allocation=allocation,
-            recommendations=recommendations,
-            disagreements=disagreements,
-            asked_about_creator_id=asked_about_creator_id,
-        )
+        if isinstance(self._llm_client, GroundedLLMClient):
+            explanation = self._llm_client.explain_plan(
+                interpreted_goal=interpreted,
+                allocation=allocation,
+                recommendations=recommendations,
+                disagreements=disagreements,
+                asked_about_creator_id=asked_about_creator_id,
+                predictions_by_creator=first_pred_by_creator,
+            )
+        else:
+            explanation = self._llm_client.explain_plan(
+                interpreted_goal=interpreted,
+                allocation=allocation,
+                recommendations=recommendations,
+                disagreements=disagreements,
+                asked_about_creator_id=asked_about_creator_id,
+            )
 
         plan = CampaignPlanResponse(
             schema_version="1.0.0",
