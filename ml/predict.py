@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
-from datetime import date, datetime, timezone
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +26,11 @@ from ml.modeling.contract_adapter import (
     validate_batch_request,
     validate_request,
     validate_response,
+)
+from ml.modeling.creator_identity import (
+    HistoryStatus,
+    get_creator_history,
+    validate_creator_identifier,
 )
 from ml.modeling.mock_predictor import predict_mock
 
@@ -113,22 +118,11 @@ def _load_history_table(processed_dir: Path = PROCESSED_DIR) -> pd.DataFrame:
             )
             frames.append(df)
     if not frames:
-        _HISTORY_CACHE = pd.DataFrame(
-            columns=[
-                "post_id",
-                "creator_id",
-                "published_at",
-                "target_observed_at",
-                "target_views",
-                "topic",
-                "format",
-            ]
+        raise ModelNotReadyError(
+            f"No processed historical dataset found in {processed_dir}"
         )
-        return _HISTORY_CACHE
 
     combined = pd.concat(frames, ignore_index=True)
-    combined["target_observed_at"] = pd.to_datetime(combined["target_observed_at"], utc=True)
-    combined["published_at"] = pd.to_datetime(combined["published_at"], utc=True)
     _HISTORY_CACHE = combined
     return _HISTORY_CACHE
 
@@ -162,8 +156,12 @@ def _validate_official_request_basic(request: dict[str, Any]) -> None:
         creator_id = item.get("creator_id")
         if not isinstance(item_id, str) or not item_id.strip():
             raise InvalidPredictionRequest(f"items[{idx}].item_id must be a non-empty string")
-        if not isinstance(creator_id, str) or not creator_id.strip():
-            raise InvalidPredictionRequest(f"items[{idx}].creator_id must be a non-empty string")
+        try:
+            validate_creator_identifier(creator_id)
+        except ValueError as exc:
+            raise InvalidPredictionRequest(
+                f"items[{idx}].creator_id is invalid or uses an unsupported format"
+            ) from exc
         if item_id in seen:
             raise InvalidPredictionRequest(f"Duplicate item_id: {item_id}")
         seen.add(item_id)
@@ -182,39 +180,52 @@ def _predict_official_real(
     q_hat = float(meta["calibration_q_hat_log1p"])
     feature_cols: list[str] = list(meta["features"])
     as_of = _parse_as_of_date(request["as_of_date"])
-    cutoff_ts = datetime(as_of.year, as_of.month, as_of.day, 23, 59, 59, tzinfo=timezone.utc)
     day_of_week = as_of.weekday()
 
     history = _load_history_table()
-    if not history.empty:
-        safe_history = history[history["target_observed_at"] <= cutoff_ts]
-    else:
-        safe_history = history
 
     rows: list[dict[str, Any]] = []
     item_meta: list[dict[str, Any]] = []
+    known_creator_ids = {item["creator_id"] for item in request["items"]}
     for item in request["items"]:
         cid = item["creator_id"]
         item_id = item["item_id"]
-        if not safe_history.empty:
-            creator_rows = safe_history[
-                (safe_history["creator_id"] == cid) & (safe_history["post_id"] != item_id)
-            ].sort_values("target_observed_at", ascending=False)
-        else:
-            creator_rows = safe_history
+        lookup = get_creator_history(
+            cid,
+            as_of,
+            history,
+            creator_catalog=known_creator_ids,
+        )
+        if lookup.status == HistoryStatus.MISSING_DATASET:
+            raise ModelNotReadyError("Historical dataset is unavailable for real prediction")
+        if lookup.status == HistoryStatus.INVALID_CREATOR_ID:
+            raise InvalidPredictionRequest("creator_id is invalid or uses an unsupported format")
+        if lookup.status == HistoryStatus.UNKNOWN_CREATOR:
+            raise InvalidPredictionRequest("creator_id is not present in the request creator catalog")
+        creator_rows = lookup.records
 
         count = int(len(creator_rows))
         if count > 0:
             recent_views = creator_rows["target_views"].head(5).to_numpy(dtype=float)
             recent_mean = float(np.mean(recent_views))
             recent_median = float(np.median(recent_views))
-            default_topic = str(creator_rows.iloc[0]["topic"])
-            default_format = str(creator_rows.iloc[0]["format"])
+            default_topic_value = creator_rows.iloc[0]["topic"]
+            default_format_value = creator_rows.iloc[0]["format"]
+            default_topic = (
+                str(default_topic_value)
+                if pd.notna(default_topic_value) and str(default_topic_value)
+                else "unknown"
+            )
+            default_format = (
+                str(default_format_value)
+                if pd.notna(default_format_value) and str(default_format_value)
+                else "unknown"
+            )
         else:
-            recent_mean = 0.0
-            recent_median = 0.0
+            recent_mean = float("nan")
+            recent_median = float("nan")
             default_topic = "unknown"
-            default_format = "video"
+            default_format = "unknown"
 
         topic_tags = item.get("topic_tags") or []
         topic = str(topic_tags[0]).lower() if topic_tags else default_topic
@@ -234,7 +245,7 @@ def _predict_official_real(
             {
                 "item_id": item_id,
                 "creator_id": cid,
-                "baseline_views": int(round(recent_mean)),
+                "baseline_views": int(round(recent_mean)) if count else None,
                 "sample_size_posts": count,
             }
         )
@@ -262,7 +273,8 @@ def _predict_official_real(
         else:
             confidence = "low"
             uncertainty_reason = (
-                "Cold-start or unknown creator at as_of_date; no prior observed trending posts."
+                "No eligible creator-specific historical evidence was available at as_of_date; "
+                "the contract-required baseline value 0 is a placeholder, not observed performance."
             )
 
         predictions.append(
@@ -273,8 +285,12 @@ def _predict_official_real(
                 "predicted_views_p50": p50,
                 "predicted_views_high": high,
                 "predicted_engagement_rate": None,
-                "baseline_recent_avg_views": baseline,
-                "lift_vs_baseline_pct": compute_lift_pct(float(p50), float(baseline)),
+                "baseline_recent_avg_views": 0 if baseline is None else baseline,
+                "lift_vs_baseline_pct": (
+                    compute_lift_pct(float(p50), float(baseline))
+                    if baseline is not None and baseline > 0
+                    else None
+                ),
                 "confidence_level": confidence,
                 "sample_size_posts": count,
                 "uncertainty_reason": uncertainty_reason,
