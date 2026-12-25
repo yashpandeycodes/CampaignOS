@@ -24,6 +24,23 @@ Read-only for Member 1B (do not edit; document requested changes in
 If a shared file genuinely needs a change, write the request in
 `CONTRACT_NOTES.md` and ask the owning teammate — never edit it directly.
 
+### Phase 5B authorized exception
+
+For CampaignOS Member 1B Phase 5B only, the user explicitly authorized
+targeted edits to these populated root ML entry points:
+
+- `ml/train.py`
+- `ml/calibrate.py`
+- `ml/evaluate.py`
+- `ml/predict.py`
+- `ml/backtest.py`
+
+Keep reusable temporal validation in `ml/modeling/temporal_validation.py`.
+This exception does not authorize edits to `ml/features.py`,
+`ml/prepare_data.py`, `data/`, `backend/`, `contracts/`, `apps/`, or other
+members' files. Do not retrain models or overwrite existing model artifacts
+during Phase 5B.
+
 ## Golden rules (scientific integrity)
 
 1. Never invent training observations or metrics.
