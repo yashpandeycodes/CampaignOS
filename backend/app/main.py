@@ -14,11 +14,12 @@ from fastapi.responses import JSONResponse
 from backend.app.api import creators, health, ml_debug, plans
 from backend.app.schemas.common import SCHEMA_VERSION
 from backend.app.schemas.errors import DomainError, ErrorBody, ErrorResponse
-from backend.app.services.llm_client import MockLLMClient
+from backend.app.services.llm_client import GroundedLLMClient, LLMClientProtocol, MockLLMClient
 from backend.app.services.ml_client import MLClientProtocol, MockMLClient, RealMLClient
 from backend.app.services.optimizer import OrToolsBudgetOptimizer
 from backend.app.services.planner import PlannerService
 from backend.app.storage.memory_store import MemoryStore
+from backend.app.storage.sqlite_store import SQLiteStore
 
 DEFAULT_CREATORS_PATH = (
     Path(__file__).resolve().parents[2] / "data" / "simulated" / "creators.json"
@@ -32,19 +33,28 @@ def _request_id(request: Request) -> str:
 def create_app(
     creators_path: Path | None = DEFAULT_CREATORS_PATH,
     ml_client: MLClientProtocol | None = None,
+    llm_client: LLMClientProtocol | None = None,
+    db_path: Path | str | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="CampaignOS Backend API",
         version=SCHEMA_VERSION,
         description=(
             "CampaignOS backend API using Member 1 ML adapter (real or deterministic mock), "
-            "mock LLM, OR-Tools CP-SAT budget optimization, and synthetic anonymized creator data."
+            "Member 4 grounded LLM adapter, OR-Tools CP-SAT budget optimization, and SQLite persistence."
         ),
     )
 
-    store = MemoryStore(creators_path=creators_path)
+    resolved_db = db_path if db_path is not None else os.getenv("CAMPAIGNOS_DB_PATH", ":memory:")
+    store: MemoryStore | SQLiteStore = SQLiteStore(
+        db_path=resolved_db,
+        creators_path=creators_path,
+    )
     if ml_client is None:
-        ml_mode = os.getenv("CAMPAIGNOS_ML_MODE", "mock").lower()
+        ml_mode = os.getenv(
+            "CAMPAIGNOS_ML_MODE",
+            os.getenv("CAMPAIGNOS_PREDICTION_MODE", "mock"),
+        ).lower()
         allow_fallback = os.getenv("CAMPAIGNOS_ML_ALLOW_MOCK_FALLBACK", "false").lower() == "true"
         mock_ml = MockMLClient(store=store)
         ml_client = (
@@ -55,7 +65,14 @@ def create_app(
             if ml_mode == "real"
             else mock_ml
         )
-    llm_client = MockLLMClient()
+    if llm_client is None:
+        llm_mode = os.getenv("CAMPAIGNOS_LLM_PROVIDER", "mock").lower()
+        allow_llm_fallback = os.getenv("CAMPAIGNOS_LLM_ALLOW_MOCK_FALLBACK", "false").lower() == "true"
+        llm_client = (
+            GroundedLLMClient(allow_mock_fallback=allow_llm_fallback)
+            if llm_mode in ("grounded", "member4")
+            else MockLLMClient()
+        )
     optimizer = OrToolsBudgetOptimizer()
     planner = PlannerService(
         store=store,
