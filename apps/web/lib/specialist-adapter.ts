@@ -162,9 +162,11 @@ export function formatEvidenceItem(item: EvidenceItem, index: number): Formatted
   const sourceLabel = formatDataSourceLabel(source);
   const key = `${metric_name}-${index}`;
 
+  const isNullOrUndefined = value === null || value === undefined;
   const stringSentinel =
-    typeof value === "string" &&
-    (value === "missing" || value === "null" || value === "insufficient_data");
+    isNullOrUndefined ||
+    (typeof value === "string" &&
+      (value === "missing" || value === "null" || value === "insufficient_data"));
 
   if (metric_name.startsWith("topic_trend_")) {
     const topicName = metric_name.slice("topic_trend_".length).replace(/_/g, " ");
@@ -252,19 +254,24 @@ export function formatEvidenceItem(item: EvidenceItem, index: number): Formatted
 
     case "historical_engagement_rate":
     case "median_engagement_rate":
+    case "predicted_engagement_rate":
       return {
         key,
         metric_name,
         label:
           metric_name === "historical_engagement_rate"
             ? "Historical engagement rate"
-            : "Median engagement rate",
+            : metric_name === "median_engagement_rate"
+              ? "Median engagement rate"
+              : "Predicted engagement rate",
         formatted_value:
           typeof value === "number"
             ? formatRate(value, 2)
             : value === "missing"
               ? "Unavailable (missing)"
-              : String(value),
+              : isNullOrUndefined || value === "null" || stringSentinel
+                ? "Unavailable"
+                : String(value),
         unit_label: typeof value === "number" ? "Engagement ratio" : null,
         source,
         source_label: sourceLabel,

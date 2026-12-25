@@ -1,8 +1,9 @@
 "use client";
 
-import { Wallet } from "lucide-react";
+import { Info, Wallet } from "lucide-react";
 import { BudgetAllocationBar } from "@/components/workspace/budget-allocation-bar";
 import {
+  Alert,
   EmptyState,
   Panel,
   PanelContent,
@@ -56,6 +57,15 @@ export function BudgetSummary({
       </PanelHeader>
 
       <PanelContent className="space-y-5">
+        {allocation.allocations.length === 0 || allocation.total_spend_inr <= 0 ? (
+          <Alert
+            variant="info"
+            icon={<Info className="mt-0.5 h-4 w-4 shrink-0 text-info-text" aria-hidden="true" />}
+            title="Zero creator posts allocated"
+            description={`Optimizer finished with status ${allocation.optimizer_status} and ${formatInr(allocation.total_spend_inr)} spent across ${allocation.allocations.length} creators (${formatInr(allocation.unallocated_budget_inr)} unallocated).`}
+          />
+        ) : null}
+
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
             <p className="text-xs text-muted-text">Total budget</p>

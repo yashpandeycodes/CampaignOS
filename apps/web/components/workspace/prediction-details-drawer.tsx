@@ -128,7 +128,12 @@ export function PredictionDetailsDrawer({
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-text">
                   Historical avg baseline (1 post
-                  {creator.recent_k_used ? `, last ${creator.recent_k_used} posts` : ""})
+                  {!creator.has_no_historical_posts &&
+                  creator.recent_k_used &&
+                  (predictionModel.ml_is_mock || creator.creator_profile?.data_source !== "simulated")
+                    ? `, last ${creator.recent_k_used} posts`
+                    : ""}
+                  )
                 </dt>
                 <dd className="tabular-nums font-medium text-foreground">
                   {creator.has_no_historical_posts
@@ -162,12 +167,18 @@ export function PredictionDetailsDrawer({
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-text">Expected engagement rate (allocated scope)</dt>
                 <dd className="tabular-nums font-medium text-foreground">
-                  {formatNullableRate(creator.expected_engagement_rate)}
+                  {creator.expected_engagement_rate === null
+                    ? "Unavailable"
+                    : formatNullableRate(creator.expected_engagement_rate)}
                 </dd>
               </div>
 
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-text">Historical sample size</dt>
+                <dt className="text-muted-text">
+                  {predictionModel.ml_is_mock
+                    ? "Historical sample size"
+                    : "ML inference sample size"}
+                </dt>
                 <dd className="tabular-nums font-medium text-foreground">
                   {creator.sample_size_posts !== null
                     ? `${formatNullableCount(creator.sample_size_posts)} ${
@@ -200,16 +211,32 @@ export function PredictionDetailsDrawer({
               <Alert
                 variant="review"
                 icon={<Info className="mt-0.5 h-4 w-4 shrink-0 text-review-accent" aria-hidden="true" />}
-                title="No historical posts available"
-                description={`No historical posts were available for this creator prior to cutoff (sample size: 0 posts). Raw backend placeholder baseline values (avg ${
-                  creator.baseline_recent_avg_views !== null
-                    ? `${formatViewsCount(creator.baseline_recent_avg_views)} views`
-                    : "Unavailable"
-                }, median ${
-                  creator.baseline_median_views !== null
-                    ? `${formatViewsCount(creator.baseline_median_views)} views`
-                    : "Unavailable"
-                }) are preserved in provenance details rather than treated as measured zero performance.`}
+                title={
+                  predictionModel.ml_is_mock
+                    ? "No historical posts available"
+                    : "Cold-start inference (0 historical posts in ML dataset)"
+                }
+                description={
+                  !predictionModel.ml_is_mock && creator.creator_profile?.data_source === "simulated"
+                    ? `No cutoff-safe posts matched ${creator.creator_id} in the trained model history (sample size: 0 posts), so the model returned a low-confidence cold-start forecast. Simulated catalog stats (avg ${
+                        creator.catalog_recent_avg_views !== null
+                          ? `${formatViewsCount(creator.catalog_recent_avg_views)} views`
+                          : "Unavailable"
+                      }, ${
+                        creator.catalog_sample_size_posts !== null
+                          ? `${formatNullableCount(creator.catalog_sample_size_posts)} catalog posts`
+                          : "sample unavailable"
+                      }) are synthetic profile fields, not ML inference history.`
+                    : `No historical posts were available for this creator prior to cutoff (sample size: 0 posts). Raw backend placeholder baseline values (avg ${
+                        creator.baseline_recent_avg_views !== null
+                          ? `${formatViewsCount(creator.baseline_recent_avg_views)} views`
+                          : "Unavailable"
+                      }, median ${
+                        creator.baseline_median_views !== null
+                          ? `${formatViewsCount(creator.baseline_median_views)} views`
+                          : "Unavailable"
+                      }) are preserved in provenance details rather than treated as measured zero performance.`
+                }
               />
             ) : creator.baseline_is_zero ? (
               <Alert
@@ -281,14 +308,30 @@ export function PredictionDetailsDrawer({
                 </dd>
               </div>
               {creator.creator_profile ? (
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-muted-text">Creator profile source</dt>
-                  <dd className="font-medium text-foreground">
-                    {creator.creator_profile.data_source === "simulated"
-                      ? "Simulated profile"
-                      : creator.creator_profile.data_source}
-                  </dd>
-                </div>
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-muted-text">Creator profile source</dt>
+                    <dd className="font-medium text-foreground">
+                      {creator.creator_profile.data_source === "simulated"
+                        ? "Simulated profile"
+                        : creator.creator_profile.data_source}
+                    </dd>
+                  </div>
+                  {creator.creator_profile.data_source === "simulated" &&
+                  creator.catalog_sample_size_posts !== null ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-muted-text">
+                        Simulated catalog summary (not ML history)
+                      </dt>
+                      <dd className="tabular-nums font-mono text-foreground">
+                        {formatNullableCount(creator.catalog_sample_size_posts)} catalog posts
+                        {creator.catalog_recent_avg_views !== null
+                          ? ` · ${formatViewsCount(creator.catalog_recent_avg_views)} avg`
+                          : ""}
+                      </dd>
+                    </div>
+                  ) : null}
+                </>
               ) : null}
             </dl>
           </section>

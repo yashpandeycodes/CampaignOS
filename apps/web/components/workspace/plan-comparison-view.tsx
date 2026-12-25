@@ -45,6 +45,7 @@ import {
   type CreatorChangeCategory,
   type PlanComparisonResult,
 } from "@/lib/plan-comparison";
+import { isFallbackIdentifier } from "@/lib/provenance";
 import {
   formatImpactMeta,
   formatVerdictMeta,
@@ -394,7 +395,17 @@ function ComparisonContent({
             </div>
 
             <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5 text-xs">
-              <p className="font-medium text-foreground">Backend rationale ({revisedLabel})</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-medium text-foreground">Backend rationale ({revisedLabel})</p>
+                <span className="font-mono text-[11px] text-muted-text">
+                  {comparison.revised.metadata.llm_provider} ·{" "}
+                  {comparison.revised.metadata.llm_is_mock
+                    ? isFallbackIdentifier(comparison.revised.metadata.llm_provider)
+                      ? "Mock fallback"
+                      : "Mock LLM"
+                    : "Live LLM"}
+                </span>
+              </div>
               {comparison.tradeoffs.revisedWhyThisPlan.length > 0 ? (
                 <ul className="mt-2 space-y-1 text-secondary-text">
                   {comparison.tradeoffs.revisedWhyThisPlan.map((item, idx) => (

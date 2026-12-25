@@ -277,6 +277,17 @@ export function CreatorPredictionComparison({
       </PanelHeader>
 
       <PanelContent className="space-y-4">
+        {predictionModel.all_cold_start_on_simulated && rows.length > 0 ? (
+          <div
+            role="status"
+            className="rounded-[var(--radius-sm)] border border-review-border bg-review-tint px-3 py-2 text-xs leading-relaxed text-review-text"
+          >
+            {rows.length === 1
+              ? "This allocated creator uses a simulated catalog ID with 0 historical matches in the trained model dataset, producing a low-confidence cold-start forecast."
+              : `All ${rows.length} allocated creators use simulated catalog IDs with 0 historical matches in the trained model dataset, so per-post cold-start forecasts are identical; row totals scale with allocated posts.`}
+          </div>
+        ) : null}
+
         {rows.length === 0 ? (
           <EmptyState
             icon={<BarChart3 className="h-5 w-5" aria-hidden="true" />}

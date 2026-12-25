@@ -43,7 +43,11 @@ export function CreatorAllocationTable({
   onTogglePinCreator,
   onToggleExcludeCreator,
 }: CreatorAllocationTableProps) {
-  const [skippedOpen, setSkippedOpen] = useState(false);
+  const [skippedOpen, setSkippedOpen] = useState(
+    allocations.length === 0 && skippedCandidates.length > 0,
+  );
+  const showSkippedList =
+    skippedOpen || (allocations.length === 0 && skippedCandidates.length > 0);
 
   return (
     <Panel padding="md" className="sm:p-6" aria-labelledby="creator-allocations-heading">
@@ -463,7 +467,7 @@ export function CreatorAllocationTable({
         <PanelFooter className="block border-t border-border pt-4">
           <button
             type="button"
-            aria-expanded={skippedOpen}
+            aria-expanded={showSkippedList}
             aria-controls="skipped-candidates-list"
             onClick={() => setSkippedOpen((prev) => !prev)}
             className={cn(
@@ -476,12 +480,12 @@ export function CreatorAllocationTable({
               aria-hidden="true"
               className={cn(
                 "h-4 w-4 transition-transform duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
-                skippedOpen && "rotate-180",
+                showSkippedList && "rotate-180",
               )}
             />
           </button>
 
-          {skippedOpen ? (
+          {showSkippedList ? (
             <ul id="skipped-candidates-list" className="mt-3 space-y-2">
               {skippedCandidates.map((candidate) => (
                 <li

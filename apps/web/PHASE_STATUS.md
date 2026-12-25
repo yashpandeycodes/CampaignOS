@@ -1,6 +1,6 @@
 # CampaignOS Frontend — Phase Status (`apps/web/`)
 
-## Current Status: Phase 10 Partially Complete (Mock Lifecycle & Dynamic Provenance Verified; Real ML / Gemini Pending Local Env Setup)
+## Current Status: Phase 10B Post-Merge Integration Corrections Complete (Real ML + Mock LLM Verified Live; Gemini Key Pending Local Env Setup)
 
 ### Phase 0A — Read-Only Repository Inspection
 - **Status:** Done (approved).
@@ -84,5 +84,17 @@
   - **Live LLM (`CAMPAIGNOS_LLM_PROVIDER=gemini`):** Requires configuring `CAMPAIGNOS_LLM_API_KEY` locally in `.env` and restarting the backend.
   - **Unmerged Upstream:** `origin/feat/llm-baseline-and-report` (`e1a4e8c`) adds an untracked LLM baseline runner script only; no committed LLM-only evaluation JSON artifact exists yet.
 
+### Phase 10B — Post-Merge Integration Corrections (`apps/web/` Only)
+- **Status:** Implemented and verified against live `Real ML (catboost_quantile_log1p v1.0.0) + Mock LLM + OR-Tools + Simulated Creators` on `http://localhost:8000` (`contracts:verify`, `evidence:verify`, `typecheck`, `lint`, `vitest`, `next build`, and UX Reviewer audit).
+- **Delivered:**
+  - **Task 1 (Empty-allocation approval safeguard):** Enforced `allocations.length > 0 && total_spend_inr > 0` in `CampaignWorkspace` (`canApprovePlan`), `PlanApprovalDialog` (`isDraftEligible`), and `useCampaignIntake` (`approveCurrentPlan`). Added explicit empty-allocation alerts preserving `optimizer_status` (`optimal`), auto-expanded skipped reasons on empty allocations (`CreatorAllocationTable`), suppressed empty `CampaignPerformanceOverview` CPV/metrics, and kept refinement unlocked (`Cut budget to INR 100` → `Cut budget to 6 lakh`).
+  - **Task 2 (Missing engagement predictions & objective clarity):** Updated `specialist-adapter.ts` (`predicted_engagement_rate` and `"null"` sentinel handling), `prediction-adapter.ts` (`goal_objective`, `objective_used`, `all_engagement_predictions_missing`), `DecisionOverview` (separate `Goal objective` + `Optimizer` badges and limitation notice), and `PredictionDetailsDrawer` (`Unavailable` for `null`, `0.0%` preserved for numeric `0`).
+  - **Task 3 (Real cold-start creator provenance):** Separated simulated `CreatorProfile.history_summary` (`catalog_sample_size_posts`, `catalog_recent_avg_views`) from ML inference history (`sample_size_posts`) in `prediction-adapter.ts` and `PredictionDetailsDrawer`; added honest cold-start disclosures in `CampaignPerformanceOverview` and `CreatorPredictionComparison` for `0/7` catalog ID match; aligned `low` confidence review badge styling in `CreatorSpecialistMatrix`.
+  - **Task 4 & 5 (Mixed-runtime attribution & LLM fallback recovery):** Refined `describePlanProvenance` mixed-fallback titles, attributed `DecisionOverview` headlines/`"Why this plan"` and `PlanComparisonView` rationale cards cleanly to `llm_provider`/`llmBadgeLabel` vs `ml_model_name`/`mlBadgeLabel` without modifying backend text, recorded `llmProvider`/`llmIsMock` fallback badges in `RefinementActivityItem`/`RefinementComposer`, and verified merged `GroundedLLMClient` `_base_provider_name`/`_base_is_mock` recovery behavior.
+  - **Task 6 & 7 (Evaluation artifacts & Gemini readiness):** Re-verified `evidence:verify` (4/4 artifacts), WAPE `> 100%` support, absent LLM baseline / follower-first backtest disclosures, and documented Gemini env readiness (`CAMPAIGNOS_LLM_PROVIDER=gemini`, `CAMPAIGNOS_LLM_MODEL=gemini-3.1-flash-lite`, `CAMPAIGNOS_LLM_ALLOW_MOCK_FALLBACK=false`).
+  - **Tests:** Added `tests/integration/post-merge-fixes.test.tsx` (5 tests covering Tasks 1–5) bringing total suite to `111` tests across `20` files.
+- **Pending Verification (User Action Needed for API Key):**
+  - **Live Gemini (`Mock ML + Live Gemini` and `Real ML + Live Gemini`):** Requires user setting local `CAMPAIGNOS_LLM_API_KEY` in `.env` and restarting the backend.
+
 ### Next Phase (Pending Approval)
-- **Phase 11:** Responsive Layout Polish, Final Hackathon UI Refinement & Live Real-ML/Gemini Verification (once `.venv` ML dependencies and local API credentials are configured).
+- **Phase 11:** Responsive Layout Polish & Final Hackathon UI Refinement (plus optional live Gemini check once local API key is supplied).

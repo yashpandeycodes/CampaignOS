@@ -82,10 +82,22 @@ export function describePlanProvenance(
 
   let bannerTitle = "Demo mode · Mock & simulated outputs";
   if (hasAnyFallback) {
-    bannerTitle =
-      creatorsStatusKind === "simulated"
-        ? "Fallback active · Degraded to mock stub with simulated creators"
-        : "Fallback active · Live provider fell back to deterministic mock";
+    if (!metadata.ml_is_mock && isLlmFallback) {
+      bannerTitle =
+        creatorsStatusKind === "simulated"
+          ? "Trained ML · LLM fell back to mock & simulated creators"
+          : "Trained ML · Live LLM fell back to deterministic mock";
+    } else if (isMlFallback && !metadata.llm_is_mock && !isLlmFallback) {
+      bannerTitle =
+        creatorsStatusKind === "simulated"
+          ? "ML fell back to mock · Live LLM & simulated creators"
+          : "ML fallback active · Live LLM explanations";
+    } else {
+      bannerTitle =
+        creatorsStatusKind === "simulated"
+          ? "Fallback active · Degraded to mock stub with simulated creators"
+          : "Fallback active · Live provider fell back to deterministic mock";
+    }
   } else if (metadata.ml_is_mock && metadata.llm_is_mock && !metadata.data_contains_simulated_fields) {
     bannerTitle = "Mock ML & LLM outputs";
   } else if (!metadata.ml_is_mock && !metadata.llm_is_mock && metadata.data_contains_simulated_fields) {

@@ -37,7 +37,12 @@ export function PlanApprovalDialog({
 
   const allocation = plan.allocation ?? null;
   const provenance = describePlanProvenance(plan.metadata);
-  const isDraftEligible = plan.status === "draft" && allocation !== null;
+  const isDraftEligible =
+    plan.status === "draft" &&
+    allocation !== null &&
+    allocation.optimizer_status !== "infeasible" &&
+    allocation.allocations.length > 0 &&
+    allocation.total_spend_inr > 0;
   const isBusy = isApproving || isCheckingStatus;
   const confirmBlockedByUncertainState = Boolean(approvalError?.isUncertain);
 
@@ -126,6 +131,15 @@ export function PlanApprovalDialog({
           </strong>
           .
         </p>
+
+        {allocation && (allocation.allocations.length === 0 || allocation.total_spend_inr <= 0) ? (
+          <Alert
+            variant="review"
+            icon={<AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-review-accent" aria-hidden="true" />}
+            title="Cannot approve an empty allocation"
+            description="No creator posts were allocated under the current budget or constraints. Increase the budget or adjust constraints via refinement before approving."
+          />
+        ) : null}
 
         {provenance.hasSimulatedOrMock || provenance.hasAnyFallback ? (
           <Alert
