@@ -1,25 +1,23 @@
 # Member 4 Phase Status — LLM, Deployment & Docs
 
-**Branch:** `feat/llm-docs-deploy` (branched from `MLdev`)
-
 ## Phase 1 — Repo Foundation & Conventions
-Status: complete
-- `README.md` — project overview, team ownership map, quick start, engineering rules.
-- `.env.example` — placeholder environment variables (no secrets).
-- `docs/DEPLOYMENT_CONVENTIONS.md` — prediction mode flags, expected `artifacts/` layout, LLM grounding rules, secret hygiene.
+Status: complete (merged in PR #4)
+- `README.md`, `.env.example`, `docs/DEPLOYMENT_CONVENTIONS.md`.
 
 ## Phase 2 — CI Workflow
-Status: complete
-- `.github/workflows/ci.yml` — runs LLM explainer tests, Member 1B ML tests (when present), and Member 1A data pipeline tests (when processed data is present) on Python 3.12.
+Status: complete (merged in PR #4)
+- `.github/workflows/ci.yml`.
 
-## Phase 3 — Grounded LLM Explainer Interface & Mock Fallback
-Status: complete
-- `backend/app/llm/__init__.py`
-- `backend/app/llm/interface.py` — `PredictionInput`, `PredictionExplanation`, `PredictionExplainer` protocol.
-- `backend/app/llm/mock_explainer.py` — deterministic, API-key-free `MockPredictionExplainer` (`is_mock=True`).
-- `backend/app/llm/README.md` — usage and grounding guarantees.
-- `backend/tests/unit/test_llm_explainer.py` — unit tests for exact number preservation, missing baseline handling, quantile ordering, and required fields.
+## Phase 3 — Grounded LLM Explainer Interface & v1.0.0 Alignment
+Status: complete (merged in PR #4)
+- `backend/app/llm/__init__.py`, `interface.py`, `mock_explainer.py`, `README.md`.
+- `backend/tests/unit/test_llm_explainer.py` (5 passing unit tests).
+- Aligned with `contracts/ml_prediction.schema.json` (v1.0.0).
 
-## Pending / Next
-- Real LLM provider adapter (once API key/provider and final shared contract are confirmed).
-- End-to-end architecture diagram and final demo report once Members 1B, 2, and 3 integrate.
+## Phase 4 — Architecture & Final Integration Report
+Status: complete (branch `feat/member4-final-docs`)
+- `docs/ARCHITECTURE.md` — end-to-end Mermaid diagram, component map, and safety invariants.
+- `reports/FINAL_REPORT.md` — real measured ML metrics, proxy backtest results, honest limitations, and demo checklist sourced directly from `artifacts/ml/`.
+
+## Remaining (Optional / Requires External Secrets)
+- Live LLM provider adapter behind `PredictionExplainer` (only needed if switching off `CAMPAIGNOS_LLM_PROVIDER=mock` with a team API key in `.env`).
