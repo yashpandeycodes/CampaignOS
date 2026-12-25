@@ -19,6 +19,7 @@ from backend.app.services.ml_client import MLClientProtocol, MockMLClient, RealM
 from backend.app.services.optimizer import OrToolsBudgetOptimizer
 from backend.app.services.planner import PlannerService
 from backend.app.storage.memory_store import MemoryStore
+from backend.app.storage.sqlite_store import SQLiteStore
 
 DEFAULT_CREATORS_PATH = (
     Path(__file__).resolve().parents[2] / "data" / "simulated" / "creators.json"
@@ -33,17 +34,22 @@ def create_app(
     creators_path: Path | None = DEFAULT_CREATORS_PATH,
     ml_client: MLClientProtocol | None = None,
     llm_client: LLMClientProtocol | None = None,
+    db_path: Path | str | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="CampaignOS Backend API",
         version=SCHEMA_VERSION,
         description=(
             "CampaignOS backend API using Member 1 ML adapter (real or deterministic mock), "
-            "Member 4 grounded LLM adapter, OR-Tools CP-SAT budget optimization, and creator data."
+            "Member 4 grounded LLM adapter, OR-Tools CP-SAT budget optimization, and SQLite persistence."
         ),
     )
 
-    store = MemoryStore(creators_path=creators_path)
+    resolved_db = db_path if db_path is not None else os.getenv("CAMPAIGNOS_DB_PATH", ":memory:")
+    store: MemoryStore | SQLiteStore = SQLiteStore(
+        db_path=resolved_db,
+        creators_path=creators_path,
+    )
     if ml_client is None:
         ml_mode = os.getenv(
             "CAMPAIGNOS_ML_MODE",
