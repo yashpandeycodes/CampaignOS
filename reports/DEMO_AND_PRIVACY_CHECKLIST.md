@@ -10,12 +10,7 @@ Aligned with **Pages 7–9** of the EnCode · Live2.ai ("Spend It Right") proble
 ## 2. Prediction Verification Checklist (Page 7)
 - [x] **Test on later posts:** Strict chronological non-overlapping splits (`data/processed/`, `1b-v1`).
 - [x] **Baseline 1 (creator's recent average/median):** Measured in `artifacts/ml/evaluation_metrics.json`.
-- [ ] **Baseline 2 (LLM guessing from same features):** Run:
-  ```powershell
-  # Set GEMINI_API_KEY in your terminal locally (never commit it)
-  python -m scripts.run_llm_baseline --input data/processed/test.parquet --max-rows 100
-  ```
-  Then paste the measured MAE / RMSE / WAPE from `reports/llm_baseline_results.json` into `reports/FINAL_REPORT.md`.
+- [x] **Baseline 2 (LLM guessing from same features):** Completed on `gemini-3.1-flash-lite` (`n = 82` evaluated / `100` requested, `18` timeout/503 failures, zero creator names sent). Results saved in `reports/llm_baseline_results.json` and compared in `reports/FINAL_REPORT.md` (reproducible via `python -m scripts.run_llm_baseline --input data/processed/test.parquet --max-rows 100`).
 - [x] **80% interval coverage check:** Reported honestly (`75.88%` overall, `78.11%` warm history, `61.95%` cold start).
 - [x] **Plan backtest:** Proxy backtest reported in `artifacts/ml/backtest_report.json` with simulated-pricing disclaimer.
 
