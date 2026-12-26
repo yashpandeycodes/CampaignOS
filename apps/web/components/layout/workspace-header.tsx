@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { cn } from "@/lib/utils";
 
 export interface WorkspaceHeaderProps {
@@ -21,7 +22,7 @@ export function WorkspaceHeader({
   return (
     <header
       className={cn(
-        "relative z-[var(--z-header)] border-b border-border bg-[#0c0907]/82 backdrop-blur-md md:sticky md:top-0",
+        "cos-header relative z-[var(--z-header)] border-b border-border bg-[#0c0907]/82 backdrop-blur-md md:sticky md:top-0",
         className,
       )}
     >
@@ -42,11 +43,10 @@ export function WorkspaceHeader({
 
         {navigation ? <div className="order-3 w-full lg:order-2 lg:w-auto">{navigation}</div> : null}
 
-        {actions ? (
-          <div className="order-2 flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 lg:order-3 lg:shrink-0">
-            {actions}
-          </div>
-        ) : null}
+        <div className="order-2 flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 lg:order-3 lg:shrink-0">
+          {actions}
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

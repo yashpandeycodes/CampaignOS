@@ -37,12 +37,31 @@ function CampaignLogoMark() {
   return (
     <span
       aria-hidden="true"
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-accent text-accent-foreground shadow-xs"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-accent-border bg-surface text-accent shadow-xs"
     >
-      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
-        <rect x="3.5" y="4.5" width="7" height="15" rx="1.5" />
-        <rect x="13.5" y="4.5" width="7" height="6.5" rx="1.5" />
-        <rect x="13.5" y="13.5" width="7" height="6" rx="1.5" />
+      <svg viewBox="0 0 64 64" className="h-6 w-6" fill="none">
+        <circle
+          cx="32"
+          cy="32"
+          r="23"
+          stroke="currentColor"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeDasharray="40 10 28 10 48 11"
+        />
+        <rect
+          x="19"
+          y="19"
+          width="26"
+          height="26"
+          rx="8"
+          fill="var(--bg-subtle)"
+          stroke="var(--accent-primary-border)"
+          strokeWidth="2"
+        />
+        <rect x="24.5" y="30" width="3.8" height="10" rx="1.9" fill="currentColor" />
+        <rect x="30.1" y="24" width="3.8" height="16" rx="1.9" fill="currentColor" />
+        <rect x="35.7" y="27.5" width="3.8" height="12.5" rx="1.9" fill="currentColor" />
       </svg>
     </span>
   );
@@ -344,17 +363,7 @@ export function CampaignIntake({
           <div className="cos-fade-up cos-delay-1 space-y-2 text-center">
             <h1 className="font-heading inline-flex flex-wrap items-center justify-center gap-x-2 text-3xl font-bold tracking-tight text-foreground sm:text-[42px] sm:leading-tight">
               <span>What are we</span>{" "}
-              <span className="relative inline-flex items-start">
-                <span className="cos-gold-heading">planning today?</span>
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  className="cos-sparkle -ml-0.5 -mt-1.5 h-5 w-5 shrink-0 text-[#f5d8ae] sm:h-6 sm:w-6"
-                  fill="currentColor"
-                >
-                  <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z" />
-                </svg>
-              </span>
+              <span className="cos-gold-heading">planning today?</span>
             </h1>
             <p className="mx-auto max-w-2xl text-sm leading-relaxed text-secondary-text sm:text-base">
               Describe your campaign goal. We&apos;ll help you decide where your creator budget

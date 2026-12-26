@@ -26,10 +26,10 @@ export function AppShell({
         className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[560px] overflow-hidden"
       >
         <div
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-[0.42] blur-[1px]"
+          className="cos-backdrop-img absolute inset-0 bg-cover bg-center bg-no-repeat opacity-[0.42] blur-[1px]"
           style={{ backgroundImage: "url('/images/hero-backdrop.jpg')" }}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0c0907]/65 via-[#0c0907]/72 to-[#0c0907]" />
+        <div className="cos-backdrop-vignette absolute inset-0 bg-gradient-to-b from-[#0c0907]/65 via-[#0c0907]/72 to-[#0c0907]" />
         <div className="cos-ambient-glow absolute left-1/2 top-0 h-[440px] w-[1100px] max-w-none" />
       </div>
 

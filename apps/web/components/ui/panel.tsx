@@ -42,7 +42,7 @@ export function PanelTitle({ as: Heading = "h3", className, ...props }: PanelTit
   return (
     <Heading
       className={cn(
-        "font-heading text-[17px] font-semibold tracking-tight text-[#fff5e6] sm:text-lg",
+        "cos-panel-title font-heading text-[17px] font-semibold tracking-tight text-[#fff5e6] sm:text-lg",
         className,
       )}
       {...props}
@@ -52,7 +52,10 @@ export function PanelTitle({ as: Heading = "h3", className, ...props }: PanelTit
 
 export function PanelDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
   return (
-    <p className={cn("text-[14.5px] leading-relaxed text-[#dfd3c3]", className)} {...props} />
+    <p
+      className={cn("cos-panel-desc text-[14.5px] leading-relaxed text-[#dfd3c3]", className)}
+      {...props}
+    />
   );
 }
 
