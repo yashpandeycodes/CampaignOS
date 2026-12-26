@@ -22,6 +22,7 @@ from backend.app.services.ml_client import MLClientProtocol, MockMLClient, RealM
 from backend.app.services.optimizer import OrToolsBudgetOptimizer
 from backend.app.services.planner import PlannerService
 from backend.app.storage.memory_store import MemoryStore
+from backend.app.storage.postgres_store import PostgresStore
 from backend.app.storage.sqlite_store import SQLiteStore
 from backend.app.storage.workspace_store import WorkspaceStore
 
@@ -69,11 +70,18 @@ def create_app(
         ),
     )
 
-    resolved_db = db_path if db_path is not None else os.getenv("CAMPAIGNOS_DB_PATH", ":memory:")
-    store: MemoryStore | SQLiteStore = SQLiteStore(
-        db_path=resolved_db,
-        creators_path=creators_path,
-    )
+    database_url = os.getenv("DATABASE_URL", "").strip()
+    if db_path is None and database_url.startswith(("postgresql://", "postgres://")):
+        store: MemoryStore | SQLiteStore | PostgresStore = PostgresStore(
+            database_url=database_url,
+            creators_path=creators_path,
+        )
+    else:
+        resolved_db = db_path if db_path is not None else os.getenv("CAMPAIGNOS_DB_PATH", ":memory:")
+        store = SQLiteStore(
+            db_path=resolved_db,
+            creators_path=creators_path,
+        )
     if ml_client is None:
         ml_mode = os.getenv(
             "CAMPAIGNOS_ML_MODE",
