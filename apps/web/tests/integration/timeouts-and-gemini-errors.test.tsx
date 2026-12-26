@@ -252,7 +252,7 @@ describe("Phase 10C — Operation Timeouts, Cancellation & Gemini Error Diagnost
 
     render(<CampaignIntake services={services} />);
     await waitFor(() => {
-      expect(screen.getByText(/Connected · ML: live · LLM: live/i)).toBeInTheDocument();
+      expect(screen.getByText(/Connected · AI & Model live/i)).toBeInTheDocument();
     });
 
     const briefInput = screen.getByLabelText("Campaign brief") as HTMLTextAreaElement;
@@ -331,7 +331,7 @@ describe("Phase 10C — Operation Timeouts, Cancellation & Gemini Error Diagnost
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Connected · ML: live · LLM: live/i)).toBeInTheDocument();
+      expect(screen.getByText(/Connected · AI & Model live/i)).toBeInTheDocument();
     });
 
     // Stage creator constraint + refinement text, submit, then cancel
@@ -402,7 +402,7 @@ describe("Phase 10C — Operation Timeouts, Cancellation & Gemini Error Diagnost
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Connected · ML: live · LLM: live/i)).toBeInTheDocument();
+      expect(screen.getByText(/Connected · AI & Model live/i)).toBeInTheDocument();
     });
 
     const answerInput = screen.getByLabelText("Your answer") as HTMLTextAreaElement;
@@ -460,7 +460,7 @@ describe("Phase 10C — Operation Timeouts, Cancellation & Gemini Error Diagnost
 
     render(<CampaignIntake services={services} />);
     await waitFor(() => {
-      expect(screen.getByText(/Connected · ML: live · LLM: live/i)).toBeInTheDocument();
+      expect(screen.getByText(/Connected · AI & Model live/i)).toBeInTheDocument();
     });
 
     const briefInput = screen.getByLabelText("Campaign brief") as HTMLTextAreaElement;

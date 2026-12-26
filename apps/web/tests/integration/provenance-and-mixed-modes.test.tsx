@@ -102,7 +102,7 @@ describe("Phase 10 — Dynamic Runtime Provenance, Fallbacks & Mixed Modes", () 
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Connected · ML: live · LLM: live · simulated creators/i),
+        screen.getByText(/Connected · AI & Model live/i),
       ).toBeInTheDocument();
     });
 
@@ -197,7 +197,7 @@ describe("Phase 10 — Dynamic Runtime Provenance, Fallbacks & Mixed Modes", () 
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Connected · ML: live/i)).toBeInTheDocument();
+      expect(screen.getByText(/Connected · AI & Model live/i)).toBeInTheDocument();
     });
     // Saved plan still retains its own Mock metadata provenance
     expect(screen.getByText("Demo mode · Mock & simulated outputs")).toBeInTheDocument();

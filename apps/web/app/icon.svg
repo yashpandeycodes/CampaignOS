@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#0c0907" />
+  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#e5b372" stroke-opacity="0.45" stroke-width="2" />
+  <!-- 3-segment budget allocation ring -->
+  <circle
+    cx="32"
+    cy="32"
+    r="22"
+    stroke="#e5b372"
+    stroke-width="3"
+    stroke-linecap="round"
+    stroke-dasharray="38 9 26 9 48 10"
+  />
+  <!-- Inner tile -->
+  <rect x="19" y="19" width="26" height="26" rx="8" fill="#18120d" stroke="#e5b372" stroke-opacity="0.35" stroke-width="1.2" />
+  <!-- 3 specialist signal bars -->
+  <rect x="24.5" y="30" width="3.5" height="10" rx="1.75" fill="#f3ce99" />
+  <rect x="30.25" y="24" width="3.5" height="16" rx="1.75" fill="#e5b372" />
+  <rect x="36" y="27.5" width="3.5" height="12.5" rx="1.75" fill="#cf904b" />
+</svg>

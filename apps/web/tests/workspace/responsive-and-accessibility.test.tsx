@@ -126,7 +126,7 @@ describe("Phase 11 — Responsive Design, Color & Pattern Separation, and Access
   it("preserves full connected status text for screen readers and exposes technical provenance", () => {
     render(<BackendStatus status="available" health={mockHealth} />);
     expect(
-      screen.getByText(/Connected · Mock ML\/LLM · simulated creators/i),
+      screen.getByText(/Connected · Demo mode/i),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Schema v1\.0\.0 · ML: mock · LLM: mock · Optimizer: ortools · Creators: simulated/i),

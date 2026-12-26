@@ -31,7 +31,7 @@ export function Panel({ className, variant, padding, ...props }: PanelProps) {
 }
 
 export function PanelHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col gap-1", className)} {...props} />;
+  return <div className={cn("flex flex-col gap-1.5", className)} {...props} />;
 }
 
 export interface PanelTitleProps extends HTMLAttributes<HTMLHeadingElement> {
@@ -41,14 +41,22 @@ export interface PanelTitleProps extends HTMLAttributes<HTMLHeadingElement> {
 export function PanelTitle({ as: Heading = "h3", className, ...props }: PanelTitleProps) {
   return (
     <Heading
-      className={cn("font-heading text-base font-semibold tracking-tight text-foreground", className)}
+      className={cn(
+        "cos-panel-title font-heading text-[17px] font-semibold tracking-tight text-[#fff5e6] sm:text-lg",
+        className,
+      )}
       {...props}
     />
   );
 }
 
 export function PanelDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("text-sm leading-relaxed text-secondary-text", className)} {...props} />;
+  return (
+    <p
+      className={cn("cos-panel-desc text-[14.5px] leading-relaxed text-[#dfd3c3]", className)}
+      {...props}
+    />
+  );
 }
 
 export function PanelContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

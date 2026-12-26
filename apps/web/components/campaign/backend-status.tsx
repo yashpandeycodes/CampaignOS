@@ -33,13 +33,12 @@ function describeConnectedMode(health: HealthResponse): {
 
   const parts: string[] = [];
   if (health.ml_mode === "mock" && health.llm_mode === "mock") {
-    parts.push("Mock ML/LLM");
+    parts.push("Demo mode");
+  } else if (health.ml_mode === "live" && health.llm_mode === "live") {
+    parts.push("AI & Model live");
   } else {
     parts.push(`ML: ${health.ml_mode}`);
     parts.push(`LLM: ${health.llm_mode}`);
-  }
-  if (health.creator_data_source === "simulated") {
-    parts.push("simulated creators");
   }
 
   return {
