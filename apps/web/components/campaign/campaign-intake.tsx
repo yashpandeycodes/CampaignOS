@@ -222,7 +222,7 @@ export function CampaignIntake({
   };
 
   return (
-    <AppShell
+    <AppShell className="ae-app"
       header={
         <WorkspaceHeader
           title="CampaignOS"
@@ -337,11 +337,12 @@ export function CampaignIntake({
           />
         ) : undefined
       }
-      contentClassName={showWorkspace || showEvaluation ? "py-6 sm:py-8" : "max-w-3xl py-6 sm:py-9"}
+      contentClassName={showWorkspace || showEvaluation ? "py-6 sm:py-8" : "max-w-6xl py-5 sm:py-6"}
     >
       <DecisionRegion className="space-y-6">
         {!showWorkspace && !showEvaluation ? (
-          <div className="space-y-1.5">
+          <div className="ae-hero">
+            <div className="ae-step"><span>01</span> Campaign brief</div>
             <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-[28px] sm:leading-tight">
               What are we planning today?
             </h1>
@@ -462,13 +463,12 @@ export function CampaignIntake({
               statusNotice={statusNotice}
             />
 
+            <SpecialistAgents />
             <ExamplePrompts
               selectedId={intake.selectedExampleId}
               disabled={intake.isSubmitting}
               onSelect={handleSelectExample}
             />
-
-            <SpecialistAgents />
           </>
         )}
       </DecisionRegion>

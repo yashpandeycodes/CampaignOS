@@ -1,5 +1,6 @@
 "use client";
 
+import { AetherFlow } from "./aether-flow";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -279,6 +280,12 @@ export function CampaignWorkspace({
 
   return (
     <div className="space-y-5">
+      {!compareMode && !refinement?.isViewingHistoricalRevision && (
+        <AetherFlow plan={plan} brief={originalBrief} forecasts={predictionModel}
+          review={specialistModel} selected={selectedCreatorId} choose={setSelectedCreatorId}
+          inspect={openPredictionDrawer} evidence={openEvidenceDrawer} />
+      )}
+      <div id="ae-review" className="scroll-mt-32" />
       {provenance.hasSimulatedOrMock || provenance.hasAnyFallback ? (
         <Alert
           variant="review"

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import "./aether.css";
 
 export const metadata: Metadata = {
   title: "CampaignOS — AI-Native Creator Campaign Workspace",
