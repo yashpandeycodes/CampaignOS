@@ -102,7 +102,14 @@ export function AccountWorkspaceBar() {
     if (campRes.ok) setCampaigns(campRes.data.items);
     if (histRes.ok) setHistoryItems(histRes.data.items);
     if (actRes.ok) setActivityItems(actRes.data.items);
-    if (!campRes.ok) setDrawerError(campRes.error.message);
+    const firstError = !campRes.ok
+      ? campRes.error.message
+      : !histRes.ok
+        ? histRes.error.message
+        : !actRes.ok
+          ? actRes.error.message
+          : null;
+    if (firstError) setDrawerError(firstError);
   }, []);
 
   const handleOpenDrawer = () => {

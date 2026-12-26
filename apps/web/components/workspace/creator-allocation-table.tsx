@@ -87,22 +87,22 @@ export function CreatorAllocationTable({
                     <th scope="col" className="py-2.5 pr-4">
                       Creator
                     </th>
-                    <th scope="col" className="px-3 py-2.5 text-right">
+                    <th scope="col" className="px-4 py-3 text-right">
                       Posts
                     </th>
-                    <th scope="col" className="px-3 py-2.5 text-right">
+                    <th scope="col" className="px-4 py-3 text-right">
                       Unit price
                     </th>
-                    <th scope="col" className="px-3 py-2.5 text-right">
+                    <th scope="col" className="px-4 py-3 text-right">
                       Total spend
                     </th>
-                    <th scope="col" className="px-3 py-2.5 text-right">
+                    <th scope="col" className="px-4 py-3 text-right">
                       Budget share
                     </th>
-                    <th scope="col" className="px-3 py-2.5 text-right">
+                    <th scope="col" className="px-4 py-3 text-right">
                       Allocated forecast
                     </th>
-                    <th scope="col" className="py-2.5 pl-4">
+                    <th scope="col" className="py-3 pl-5">
                       Selection reason
                     </th>
                   </tr>
@@ -221,14 +221,14 @@ export function CreatorAllocationTable({
                           </div>
                         </td>
 
-                        <td className="px-3 py-3.5 text-right tabular-nums font-medium text-foreground">
+                        <td className="px-4 py-4 text-right tabular-nums font-medium text-foreground">
                           {item.posts_allocated}{" "}
                           <span className="text-xs font-normal text-muted-text">
                             {item.posts_allocated === 1 ? "post" : "posts"}
                           </span>
                         </td>
 
-                        <td className="px-3 py-3.5 text-right">
+                        <td className="px-4 py-4 text-right">
                           <div className="tabular-nums text-foreground">
                             {formatInr(item.unit_price_inr)}
                           </div>
@@ -239,11 +239,11 @@ export function CreatorAllocationTable({
                           ) : null}
                         </td>
 
-                        <td className="px-3 py-3.5 text-right tabular-nums font-semibold text-foreground">
+                        <td className="px-4 py-4 text-right tabular-nums font-semibold text-foreground">
                           {formatInr(item.total_cost_inr)}
                         </td>
 
-                        <td className="px-3 py-3.5 text-right">
+                        <td className="px-4 py-4 text-right">
                           <div className="tabular-nums font-medium text-foreground">
                             {formatPercent(item.share_of_budget_pct)}
                           </div>
@@ -258,7 +258,7 @@ export function CreatorAllocationTable({
                           </div>
                         </td>
 
-                        <td className="px-3 py-3.5 text-right">
+                        <td className="px-4 py-4 text-right">
                           <div className="tabular-nums font-semibold text-foreground">
                             p50 {formatViewsCount(item.expected_views.p50)}{" "}
                             <span className="text-xs font-normal text-muted-text">views</span>
@@ -288,7 +288,7 @@ export function CreatorAllocationTable({
                           ) : null}
                         </td>
 
-                        <td className="max-w-xs py-3.5 pl-4 text-xs leading-relaxed text-secondary-text">
+                        <td className="max-w-xs py-4 pl-5 text-xs leading-relaxed text-secondary-text">
                           {item.selection_reason}
                         </td>
                       </tr>

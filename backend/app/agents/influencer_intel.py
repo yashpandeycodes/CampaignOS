@@ -217,9 +217,10 @@ class InfluencerIntelAgent:
             else:
                 verdict = "back"
                 score = round(min(1.0, 0.55 + 0.45 * overlap_ratio), 2)
+                consistency_label = consistency.replace("_", " ")
                 summary = (
                     f"Topic overlap {overlap_ratio}, {pred_p50:,} predicted p50 views, "
-                    f"consistency={consistency}."
+                    f"performance consistency: {consistency_label}."
                 )
 
             recs.append(
