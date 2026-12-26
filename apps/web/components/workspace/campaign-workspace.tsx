@@ -393,9 +393,9 @@ export function CampaignWorkspace({
           {/* Compact in-page section anchors */}
       <nav
         aria-label="Decision workspace sections"
-        className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius-md)] border border-border bg-surface px-3.5 py-2 text-xs shadow-[var(--shadow-card)] lg:sticky lg:top-16 lg:z-20"
+        className="cos-jump-bar flex flex-wrap items-center gap-1.5 rounded-[var(--radius-md)] border border-accent-border/45 bg-[#221912]/95 px-3.5 py-2 text-xs shadow-[0_12px_28px_-14px_rgba(0,0,0,0.92)] backdrop-blur-md lg:sticky lg:top-16 lg:z-20"
       >
-        <span className="mr-1 font-medium text-muted-text">Jump to:</span>
+        <span className="mr-1 font-semibold text-accent">Jump to:</span>
         <a
           href="#budget-section"
           className={cn(
@@ -431,6 +431,15 @@ export function CampaignWorkspace({
           )}
         >
           Specialist assessment ({specialistModel.total_recommendations})
+        </a>
+        <a
+          href="#specialist-matrix"
+          className={cn(
+            "inline-flex min-h-8 items-center rounded-[var(--radius-sm)] px-2.5 py-1 font-medium text-secondary-text hover:bg-hover hover:text-foreground",
+            FOCUS_RING_CLASS,
+          )}
+        >
+          Creator evidence ({specialistModel.creators.length})
         </a>
         {refinement ? (
           <a

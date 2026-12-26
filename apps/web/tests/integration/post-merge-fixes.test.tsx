@@ -588,7 +588,7 @@ describe("Phase 10B — Post-Merge Integration Corrections", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Connected · ML: live/i)).toBeInTheDocument();
+      expect(screen.getByText(/Connected · AI & Model live/i)).toBeInTheDocument();
     });
 
     const refineInput = screen.getByLabelText("Refinement instruction");

@@ -37,12 +37,31 @@ function CampaignLogoMark() {
   return (
     <span
       aria-hidden="true"
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-accent text-accent-foreground shadow-xs"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-accent-border bg-surface text-accent shadow-xs"
     >
-      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
-        <rect x="3.5" y="4.5" width="7" height="15" rx="1.5" />
-        <rect x="13.5" y="4.5" width="7" height="6.5" rx="1.5" />
-        <rect x="13.5" y="13.5" width="7" height="6" rx="1.5" />
+      <svg viewBox="0 0 64 64" className="h-6 w-6" fill="none">
+        <circle
+          cx="32"
+          cy="32"
+          r="23"
+          stroke="currentColor"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeDasharray="40 10 28 10 48 11"
+        />
+        <rect
+          x="19"
+          y="19"
+          width="26"
+          height="26"
+          rx="8"
+          fill="var(--bg-subtle)"
+          stroke="var(--accent-primary-border)"
+          strokeWidth="2"
+        />
+        <rect x="24.5" y="30" width="3.8" height="10" rx="1.9" fill="currentColor" />
+        <rect x="30.1" y="24" width="3.8" height="16" rx="1.9" fill="currentColor" />
+        <rect x="35.7" y="27.5" width="3.8" height="12.5" rx="1.9" fill="currentColor" />
       </svg>
     </span>
   );
@@ -231,7 +250,7 @@ export function CampaignIntake({
           navigation={
             <nav
               aria-label="Workspace views"
-              className="flex max-w-full items-center gap-1 overflow-x-auto rounded-[var(--radius-md)] border border-border bg-subtle p-0.5"
+              className="flex max-w-full items-center gap-4 overflow-x-auto px-1"
             >
               <button
                 type="button"
@@ -243,10 +262,10 @@ export function CampaignIntake({
                   });
                 }}
                 className={cn(
-                  "min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] sm:px-3",
+                  "min-h-9 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-1 py-1.5 text-sm font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
                   FOCUS_RING_CLASS,
                   intake.workspaceView === "brief"
-                    ? "border-border-control bg-surface text-foreground shadow-xs"
+                    ? "border-accent text-foreground"
                     : "border-transparent text-secondary-text hover:text-foreground",
                 )}
               >
@@ -263,10 +282,10 @@ export function CampaignIntake({
                     focusMainRegion();
                   }}
                   className={cn(
-                    "min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] sm:px-3",
+                    "min-h-9 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-1 py-1.5 text-sm font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
                     FOCUS_RING_CLASS,
                     intake.workspaceView === "plan"
-                      ? "border-border-control bg-surface text-foreground shadow-xs"
+                      ? "border-accent text-foreground"
                       : "border-transparent text-secondary-text hover:text-foreground",
                   )}
                 >
@@ -281,10 +300,10 @@ export function CampaignIntake({
                   focusMainRegion();
                 }}
                 className={cn(
-                  "min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] sm:px-3",
+                  "min-h-9 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-1 py-1.5 text-sm font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
                   FOCUS_RING_CLASS,
                   intake.workspaceView === "evaluation"
-                    ? "border-border-control bg-surface text-foreground shadow-xs"
+                    ? "border-accent text-foreground"
                     : "border-transparent text-secondary-text hover:text-foreground",
                 )}
               >
@@ -337,17 +356,21 @@ export function CampaignIntake({
           />
         ) : undefined
       }
-      contentClassName={showWorkspace || showEvaluation ? "py-6 sm:py-8" : "max-w-3xl py-6 sm:py-9"}
+      contentClassName={showWorkspace || showEvaluation ? "py-6 sm:py-8" : "max-w-[1040px] py-10 sm:py-14"}
     >
-      <DecisionRegion className="space-y-6">
+      <DecisionRegion className="space-y-8">
         {!showWorkspace && !showEvaluation ? (
-          <div className="space-y-1.5">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-[28px] sm:leading-tight">
-              What are we planning today?
+          <div className="cos-fade-up cos-delay-1 space-y-2 text-center">
+            <h1 className="font-heading inline-flex flex-wrap items-center justify-center gap-x-2 text-3xl font-bold tracking-tight text-foreground sm:text-[42px] sm:leading-tight">
+              <span>What are we</span>{" "}
+              <span className="cos-gold-heading">planning today?</span>
             </h1>
-            <p className="text-sm leading-relaxed text-secondary-text sm:text-base">
+            <p className="mx-auto max-w-2xl text-sm leading-relaxed text-secondary-text sm:text-base">
               Describe your campaign goal. We&apos;ll help you decide where your creator budget
               should go.
+            </p>
+            <p className="mx-auto text-xs text-muted-text">
+              Every number comes from our trained model or data — AI never invents prices or views.
             </p>
           </div>
         ) : null}
