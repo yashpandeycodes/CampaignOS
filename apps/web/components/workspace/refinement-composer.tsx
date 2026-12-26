@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Check, ChevronDown, Lock, Send, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, Lock, Send, SlidersHorizontal, X } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -263,7 +263,7 @@ export function RefinementComposer({
             {/* Editable suggested refinement chips */}
             <div className="space-y-1.5">
               <p className="flex items-center gap-1.5 text-xs font-medium text-muted-text">
-                <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                <SlidersHorizontal className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
                 <span>Quick editable prompts (populates below without submitting):</span>
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -610,8 +610,7 @@ export function RefinementComposer({
               {activityOpen ? (
                 <div id={activityListId} className="mt-2.5 space-y-2">
                   <p className="text-[11px] text-muted-text">
-                    Client-side record of instructions submitted during this workspace session (not
-                    persistent backend audit history).
+                    Changes you asked for during this session.
                   </p>
                   <ul className="space-y-2">
                     {activities.map((item) => {

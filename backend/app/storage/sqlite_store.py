@@ -85,6 +85,81 @@ CREATE INDEX IF NOT EXISTS idx_plans_parent_plan_id ON plans(parent_plan_id);
 CREATE INDEX IF NOT EXISTS idx_allocations_plan_id ON allocations(plan_id);
 CREATE INDEX IF NOT EXISTS idx_agent_evidence_plan_id ON agent_evidence(plan_id);
 CREATE INDEX IF NOT EXISTS idx_disagreements_plan_id ON disagreements(plan_id);
+
+-- Personal Workspace & Campaign Memory (strictly isolated from ML training datasets)
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    account_status TEXT NOT NULL DEFAULT 'active' CHECK (account_status IN ('active', 'disabled')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    csrf_token TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS workspace_campaigns (
+    id TEXT PRIMARY KEY,
+    owner_user_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'approved', 'archived')),
+    latest_version_number INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS workspace_runs (
+    id TEXT PRIMARY KEY,
+    owner_user_id TEXT NOT NULL,
+    campaign_id TEXT,
+    version_number INTEGER,
+    plan_id TEXT,
+    run_type TEXT NOT NULL,
+    original_input_snapshot_json TEXT NOT NULL,
+    complete_result_snapshot_json TEXT NOT NULL,
+    execution_status TEXT NOT NULL,
+    model_metadata_json TEXT NOT NULL,
+    output_schema_version TEXT NOT NULL,
+    idempotency_key TEXT,
+    created_at TEXT NOT NULL,
+    completed_at TEXT,
+    FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (campaign_id) REFERENCES workspace_campaigns(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS workspace_activity_logs (
+    id TEXT PRIMARY KEY,
+    owner_user_id TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT,
+    action TEXT NOT NULL,
+    minimal_metadata_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_ws_campaigns_owner ON workspace_campaigns(owner_user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ws_runs_owner ON workspace_runs(owner_user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ws_runs_campaign ON workspace_runs(campaign_id, version_number DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ws_runs_campaign_version
+    ON workspace_runs(campaign_id, version_number)
+    WHERE campaign_id IS NOT NULL AND version_number IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ws_runs_owner_idempotency
+    ON workspace_runs(owner_user_id, idempotency_key)
+    WHERE idempotency_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_ws_activity_owner ON workspace_activity_logs(owner_user_id, created_at DESC);
 """
 
 

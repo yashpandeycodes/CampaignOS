@@ -68,7 +68,7 @@ export function PredictionDetailsDrawer({
               variant="review"
               icon={<AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-review-accent" aria-hidden="true" />}
               title="Invalid interval ordering returned"
-              description="low, p50, and high values do not satisfy low ≤ p50 ≤ high and are shown verbatim."
+              description="The predicted low, likely, and high values appear out of order and are shown as returned."
             />
           ) : null}
 
@@ -296,8 +296,8 @@ export function PredictionDetailsDrawer({
                 <dd className="font-medium text-foreground sm:text-right">
                   {predictionModel.ml_is_mock
                     ? isFallbackIdentifier(predictionModel.ml_model_name)
-                      ? "Deterministic mock fallback"
-                      : "Deterministic mock stub"
+                      ? "Demo fallback estimate"
+                      : "Demo placeholder estimate"
                     : "Trained model"}
                 </dd>
               </div>

@@ -12,9 +12,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.app.api import creators, health, ml_debug, plans
+from backend.app.api import auth, creators, health, ml_debug, plans, workspace
 from backend.app.schemas.common import SCHEMA_VERSION
 from backend.app.schemas.errors import DomainError, ErrorBody, ErrorResponse
+from backend.app.services.auth import AuthRateLimiter
 from backend.app.services.gemini_client import build_gemini_llm_client
 from backend.app.services.llm_client import GroundedLLMClient, LLMClientProtocol, MockLLMClient
 from backend.app.services.ml_client import MLClientProtocol, MockMLClient, RealMLClient
@@ -22,6 +23,7 @@ from backend.app.services.optimizer import OrToolsBudgetOptimizer
 from backend.app.services.planner import PlannerService
 from backend.app.storage.memory_store import MemoryStore
 from backend.app.storage.sqlite_store import SQLiteStore
+from backend.app.storage.workspace_store import WorkspaceStore
 
 DEFAULT_CREATORS_PATH = (
     Path(__file__).resolve().parents[2] / "data" / "simulated" / "creators.json"
@@ -104,19 +106,33 @@ def create_app(
         optimizer=optimizer,
     )
 
+    workspace_store = WorkspaceStore(store)
+    auth_rate_limiter = AuthRateLimiter(
+        max_requests=int(os.getenv("CAMPAIGNOS_AUTH_RATE_LIMIT", "20")),
+        window_seconds=int(os.getenv("CAMPAIGNOS_AUTH_RATE_WINDOW_SECONDS", "60")),
+    )
+
     app.state.store = store
+    app.state.workspace_store = workspace_store
+    app.state.auth_rate_limiter = auth_rate_limiter
     app.state.ml_client = ml_client
     app.state.llm_client = llm_client
     app.state.optimizer = optimizer
     app.state.planner = planner
 
+    cors_env = os.getenv(
+        "CAMPAIGNOS_CORS_ORIGINS",
+        "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3099,http://127.0.0.1:3099",
+    )
+    allowed_origins = [o.strip() for o in cors_env.split(",") if o.strip()]
+
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "X-Request-ID"],
-        expose_headers=["X-Request-ID"],
+        allow_origins=allowed_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "X-Request-ID", "X-CSRF-Token", "X-Idempotency-Key"],
+        expose_headers=["X-Request-ID", "X-Workspace-Save-Status"],
     )
 
     @app.middleware("http")
@@ -174,6 +190,8 @@ def create_app(
         return JSONResponse(status_code=500, content=body.model_dump())
 
     app.include_router(health.router)
+    app.include_router(auth.router)
+    app.include_router(workspace.router)
     app.include_router(creators.router)
     app.include_router(plans.router)
     app.include_router(ml_debug.router)

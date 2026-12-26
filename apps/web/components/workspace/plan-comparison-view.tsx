@@ -299,7 +299,7 @@ function ComparisonContent({
           </div>
           <PanelDescription>
             Quantitative differences are derived transparently from validated backend allocations
-            and scenario forecasts; qualitative trade-offs come verbatim from the backend plan.
+            and expected view ranges; written trade-offs come directly from your saved plan.
           </PanelDescription>
         </PanelHeader>
 

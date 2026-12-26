@@ -350,7 +350,7 @@ describe("Phase 5 prediction visualization components", () => {
     expect(within(dialog).getAllByText("No historical posts").length).toBe(2);
     expect(within(dialog).getByText(/0 views \/ 0 views/)).toBeInTheDocument();
     expect(within(dialog).getByText("0 posts")).toBeInTheDocument();
-    expect(within(dialog).getByText("Deterministic mock stub")).toBeInTheDocument();
+    expect(within(dialog).getByText("Demo placeholder estimate")).toBeInTheDocument();
     expect(within(dialog).getAllByText("Unavailable").length).toBeGreaterThanOrEqual(2);
 
     fireEvent.keyDown(document, { key: "Escape" });

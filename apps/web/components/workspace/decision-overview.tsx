@@ -244,7 +244,7 @@ export function DecisionOverview({
           <Alert
             variant="info"
             title="Engagement predictions unavailable for this objective"
-            description="Predicted post-level engagement rates are unavailable (null) from the current views-only ML model. Goal interpretation and optimizer objective_used remain preserved verbatim without silent client-side substitution."
+            description="Our current model predicts views only, so engagement-rate estimates aren't shown here instead of guessing. Your selected goal is kept as requested."
           />
         ) : null}
 
@@ -253,7 +253,7 @@ export function DecisionOverview({
             variant="positive"
             icon={<CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-positive-text" aria-hidden="true" />}
             title="Verified via backend plan retrieval"
-            description={`Plan ${plan.plan_id} was retrieved and validated against contract v${plan.schema_version}.`}
+            description={`Plan ${plan.plan_id} was retrieved and verified.`}
           />
         ) : null}
 

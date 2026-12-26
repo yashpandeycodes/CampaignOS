@@ -4,12 +4,12 @@ import { useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
+  BarChart3,
   CheckCircle2,
   Database,
   Info,
   Layers,
   ShieldAlert,
-  Sparkles,
 } from "lucide-react";
 import {
   Alert,
@@ -170,7 +170,7 @@ export function ModelEvaluationView({
           variant="info"
           icon={<Info className="mt-0.5 h-4 w-4 shrink-0 text-info-accent" aria-hidden="true" />}
           title="Live CatBoost ML active · Mock LLM explanations"
-          description="Connected runtime uses live CatBoost forecasts alongside deterministic mock LLM goal parsing and explanations."
+          description="Connected runtime uses live CatBoost forecasts alongside offline demo AI explanations."
         />
       ) : null}
 
@@ -250,19 +250,8 @@ function EvaluationBody({
               Evaluated offline · Not Indian creator catalog
             </Badge>
           </div>
-          <PanelTitle as="h1" id="eval-context-heading" className="mt-3 inline-flex flex-wrap items-center gap-x-2 text-xl sm:text-2xl">
-            <span>Model evaluation &amp;</span>{" "}
-            <span className="relative inline-flex items-start">
-              <span className="cos-gold-heading">scientific methodology</span>
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                className="cos-sparkle -ml-0.5 -mt-1 h-4 w-4 shrink-0 text-[#f5d8ae]"
-                fill="currentColor"
-              >
-                <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z" />
-              </svg>
-            </span>
+          <PanelTitle as="h1" id="eval-context-heading" className="mt-3 text-xl sm:text-2xl">
+            Model evaluation &amp; scientific methodology
           </PanelTitle>
           <PanelDescription className="mt-1.5 text-sm sm:text-[15px]">
             Honest check of how well CampaignOS predicts video views on newer unseen posts,
@@ -272,13 +261,13 @@ function EvaluationBody({
         </PanelHeader>
 
         <PanelContent className="space-y-5">
-          {/* 4 Required Verification Checks (PDF Page 7) — scannable in 5 seconds */}
+          {/* 4 Required Verification Checks (PDF Page 7) — unified cohesive styling */}
           <div
             aria-label="Four required verification checks"
             className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
           >
-            <div className="rounded-[var(--radius-md)] border border-positive-border/60 bg-positive-tint/60 p-3.5 text-xs">
-              <p className="font-semibold text-positive-text">1. Tested on newer posts</p>
+            <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5 text-xs">
+              <p className="font-semibold text-accent">1. Tested on newer posts</p>
               <p className="mt-1 font-medium text-foreground">
                 {formatBenchmarkViews(metrics.test_overall_calibrated.n_rows)} unseen newer videos
               </p>
@@ -286,8 +275,8 @@ function EvaluationBody({
                 Trained strictly on older videos — no peeking into the future.
               </p>
             </div>
-            <div className="rounded-[var(--radius-md)] border border-accent-border/60 bg-accent-tint/50 p-3.5 text-xs">
-              <p className="font-semibold text-accent-hover">2. Compared with 2 baselines</p>
+            <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5 text-xs">
+              <p className="font-semibold text-accent">2. Compared with 2 baselines</p>
               <p className="mt-1 font-medium text-foreground">
                 Recent avg + AI-only guess
               </p>
@@ -295,8 +284,8 @@ function EvaluationBody({
                 AI-only ran on {llmBaseline.status === "ready" ? `${llmBaseline.evaluatedRows}/${llmBaseline.requestedRows}` : "partial"} sampled rows (kept separate).
               </p>
             </div>
-            <div className="rounded-[var(--radius-md)] border border-review-border/60 bg-review-tint/50 p-3.5 text-xs">
-              <p className="font-semibold text-review-text">3. 80% safety range check</p>
+            <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5 text-xs">
+              <p className="font-semibold text-accent">3. 80% safety range check</p>
               <p className="mt-1 font-medium text-foreground tabular-nums">
                 {formatNullableRate(overallCal.coverage, 2)} caught real views
               </p>
@@ -305,7 +294,7 @@ function EvaluationBody({
               </p>
             </div>
             <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5 text-xs">
-              <p className="font-semibold text-foreground">4. Past-video budget replay</p>
+              <p className="font-semibold text-accent">4. Past-video budget replay</p>
               <p className="mt-1 font-medium text-foreground tabular-nums">
                 {backtest.status === "ready" && backtest.realizedViewsDiffPct !== null
                   ? `${formatSignedPercentDelta(backtest.realizedViewsDiffPct)} views vs avg`
@@ -584,7 +573,7 @@ function EvaluationBody({
         <PanelHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <Sparkles className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              <BarChart3 className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
               <PanelTitle as="h2" id="eval-llm-benchmark-heading">
                 LLM-only forecasting benchmark
               </PanelTitle>
@@ -612,7 +601,7 @@ function EvaluationBody({
             <div className="space-y-3">
               <EmptyState
                 headingAs="h3"
-                icon={<Sparkles className="h-5 w-5" aria-hidden="true" />}
+                icon={<BarChart3 className="h-5 w-5" aria-hidden="true" />}
                 title="LLM-only forecasting benchmark unavailable"
                 description={llmBaseline.reason}
               />
@@ -953,7 +942,7 @@ function EvaluationBody({
                   ? `Cold-start coverage drops to ${formatNullableRate(coldMetrics.coverage, 2)} (${((coldMetrics.coverage - metrics.nominal_coverage) * 100).toFixed(1)} pp vs ${formatNullableRate(metrics.nominal_coverage, 0)} nominal)`
                   : `Cold-start coverage unavailable (vs ${formatNullableRate(metrics.nominal_coverage, 0)} nominal)`
               }
-              description="Without creator track record, CatBoost intervals under-cover outcomes and trail the simpler training-median fallback. In CampaignOS, missing creator history is never coerced to zero measured performance and stays explicitly flagged for manager review."
+              description="Without creator track record, the model's ranges miss more often and trail the simple median baseline. In CampaignOS, missing history is never treated as zero views and stays flagged for review."
             />
 
             <div className="rounded-[var(--radius-md)] border border-border bg-surface p-3.5 text-xs">
