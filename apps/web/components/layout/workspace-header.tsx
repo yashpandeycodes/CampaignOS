@@ -21,7 +21,7 @@ export function WorkspaceHeader({
   return (
     <header
       className={cn(
-        "relative z-[var(--z-header)] border-b border-border bg-surface/95 backdrop-blur-xs md:sticky md:top-0",
+        "relative z-[var(--z-header)] border-b border-border bg-[#0c0907]/82 backdrop-blur-md md:sticky md:top-0",
         className,
       )}
     >

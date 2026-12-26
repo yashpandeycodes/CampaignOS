@@ -1,67 +1,66 @@
 @import "tailwindcss";
 
 /*
- * CampaignOS Design Tokens (Phase 1 — Editorial-Minimalist Enterprise SaaS)
- * All colors are audited for WCAG AA contrast on #F6F7F9 canvas and #FFFFFF surfaces.
- * Darkened semantic text variants (#0F6E56 positive text, #8A560E review text, #4E46C6 accent hover)
- * ensure >= 4.5:1 contrast while preserving #635BDB, #16866A, and #B7791F for icons/borders/indicators.
+ * CampaignOS Design Tokens — Warm Obsidian & Champagne-Gold Editorial Theme
+ * Dark espresso-obsidian canvas (#0c0907), warm bronze-tinted surfaces, and
+ * luminous champagne-gold accents (#e5b372) with high-contrast WCAG AA text.
  */
 :root {
   /* Surfaces & Canvas */
-  --bg-canvas: #f6f7f9;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f8f9fb;
-  --bg-hover: #eff2f6;
-  --bg-selected: #f0effc;
-  --bg-input: #ffffff;
-  --bg-disabled: #f1f3f7;
-  --bg-backdrop: rgb(23 32 51 / 0.45);
+  --bg-canvas: #0c0907;
+  --bg-surface: #14100d;
+  --bg-subtle: #1b1511;
+  --bg-hover: #241c16;
+  --bg-selected: #2a1f14;
+  --bg-input: #0e0b09;
+  --bg-disabled: #171310;
+  --bg-backdrop: rgb(6 4 3 / 0.72);
 
   /* Ink & Typography */
-  --text-primary: #172033;
-  --text-secondary: #435066;
-  --text-muted: #586377;
-  --text-disabled: #647084;
-  --text-inverse: #ffffff;
+  --text-primary: #f6f1ea;
+  --text-secondary: #c9beb0;
+  --text-muted: #9e9182;
+  --text-disabled: #6f6559;
+  --text-inverse: #140e09;
 
   /* Borders & Focus */
-  --border-subtle: #e3e7ee;
-  --border-control: #7d8a9f;
-  --border-disabled: #dde2eb;
-  --focus-ring: #635bdb;
+  --border-subtle: rgb(229 179 114 / 0.16);
+  --border-control: rgb(229 179 114 / 0.34);
+  --border-disabled: rgb(229 179 114 / 0.08);
+  --focus-ring: #e5b372;
 
-  /* Primary Accent */
-  --accent-primary: #635bdb;
-  --accent-primary-hover: #4e46c6;
-  --accent-primary-tint: #f0effc;
-  --accent-primary-border: #c9c5f7;
-  --accent-primary-foreground: #ffffff;
+  /* Primary Accent — Champagne Gold */
+  --accent-primary: #e5b372;
+  --accent-primary-hover: #f3ce99;
+  --accent-primary-tint: rgb(229 179 114 / 0.12);
+  --accent-primary-border: rgb(229 179 114 / 0.5);
+  --accent-primary-foreground: #140e09;
 
-  /* Semantic States */
-  --positive-accent: #16866a;
-  --positive-text: #0f6e56;
-  --positive-tint: #ecf7f3;
-  --positive-border: #a7dfd0;
+  /* Semantic States (dark-mode tuned for crisp contrast) */
+  --positive-accent: #4ade80;
+  --positive-text: #86efac;
+  --positive-tint: rgb(22 101 52 / 0.24);
+  --positive-border: rgb(74 222 128 / 0.32);
 
-  --review-accent: #b7791f;
-  --review-text: #8a560e;
-  --review-tint: #fdf6e7;
-  --review-border: #edd39c;
+  --review-accent: #e5a44d;
+  --review-text: #f3cb88;
+  --review-tint: rgb(146 86 18 / 0.22);
+  --review-border: rgb(229 164 77 / 0.38);
 
-  --info-accent: #2563eb;
-  --info-text: #1d4ed8;
-  --info-tint: #eff6ff;
-  --info-border: #bfdbfe;
+  --info-accent: #60a5fa;
+  --info-text: #93c5fd;
+  --info-tint: rgb(30 64 175 / 0.2);
+  --info-border: rgb(96 165 250 / 0.32);
 
-  --destructive-accent: #dc2626;
-  --destructive-text: #b91c1c;
-  --destructive-tint: #fef2f2;
-  --destructive-border: #fecaca;
+  --destructive-accent: #f87171;
+  --destructive-text: #fca5a5;
+  --destructive-tint: rgb(153 27 27 / 0.24);
+  --destructive-border: rgb(248 113 113 / 0.38);
   --destructive-foreground: #ffffff;
 
   /* Text Selection */
-  --selection-bg: #e5e3fa;
-  --selection-fg: #172033;
+  --selection-bg: rgb(229 179 114 / 0.32);
+  --selection-fg: #ffffff;
 
   /* Typography Stacks (local-first with reliable system fallbacks; zero network fonts) */
   --font-display: "Manrope", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -70,14 +69,14 @@
 
   /* Radii */
   --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.625rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
 
   /* Shadows */
-  --shadow-card: 0 1px 2px rgb(23 32 51 / 0.04);
-  --shadow-popover: 0 8px 24px -4px rgb(23 32 51 / 0.12), 0 2px 6px -2px rgb(23 32 51 / 0.05);
-  --shadow-drawer: -8px 0 24px rgb(23 32 51 / 0.08);
-  --shadow-modal: 0 20px 40px -12px rgb(23 32 51 / 0.18);
+  --shadow-card: 0 10px 30px -18px rgb(0 0 0 / 0.85), inset 0 1px 0 rgb(255 236 205 / 0.04);
+  --shadow-popover: 0 16px 40px -8px rgb(0 0 0 / 0.78), 0 0 0 1px rgb(229 179 114 / 0.16);
+  --shadow-drawer: -12px 0 36px rgb(0 0 0 / 0.7);
+  --shadow-modal: 0 24px 60px -12px rgb(0 0 0 / 0.85), 0 0 0 1px rgb(229 179 114 / 0.2);
 
   /* Z-Index Scale */
   --z-header: 30;
@@ -86,9 +85,9 @@
   --z-tooltip: 60;
 
   /* Motion */
-  --duration-fast: 120ms;
-  --duration-normal: 180ms;
-  --duration-slow: 240ms;
+  --duration-fast: 140ms;
+  --duration-normal: 220ms;
+  --duration-slow: 320ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -188,4 +187,221 @@ body {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* ── Obsidian & Champagne-Gold Editorial Theme Animations ──────────────── */
+
+@keyframes cos-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cos-sparkle-twinkle {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.92) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12) rotate(8deg);
+  }
+}
+
+@keyframes cos-ambient-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translateX(-50%) scale(1.06);
+  }
+}
+
+@keyframes cos-gold-glint {
+  0% {
+    transform: translateX(-110%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.9;
+  }
+  68% {
+    opacity: 0;
+    transform: translateX(340%);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(340%);
+  }
+}
+
+@keyframes cos-btn-sheen {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.cos-fade-up {
+  animation: cos-fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cos-delay-1 {
+  animation-delay: 60ms;
+}
+
+.cos-delay-2 {
+  animation-delay: 130ms;
+}
+
+.cos-delay-3 {
+  animation-delay: 200ms;
+}
+
+.cos-delay-4 {
+  animation-delay: 270ms;
+}
+
+.cos-ambient-glow {
+  background: radial-gradient(
+    ellipse 55% 42% at 50% 8%,
+    rgb(229 179 114 / 0.2) 0%,
+    rgb(168 112 52 / 0.08) 45%,
+    transparent 76%
+  );
+  animation: cos-ambient-breathe 8s ease-in-out infinite;
+}
+
+.cos-gold-heading {
+  background: linear-gradient(95deg, #fbe2be 0%, #e8b574 52%, #d2904a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cos-sparkle {
+  animation: cos-sparkle-twinkle 3.4s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgb(243 206 153 / 0.7));
+}
+
+.cos-hero-composer {
+  position: relative;
+  overflow: hidden;
+  border-color: rgb(229 179 114 / 0.56);
+  background: linear-gradient(180deg, rgb(18 14 11 / 0.92) 0%, rgb(12 9 7 / 0.94) 100%);
+  box-shadow:
+    0 0 0 1px rgb(229 179 114 / 0.16),
+    0 0 42px -12px rgb(229 179 114 / 0.34),
+    0 24px 48px -24px rgb(0 0 0 / 0.9);
+}
+
+.cos-hero-composer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 2px;
+  width: 28%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 236 196 / 0.95) 50%,
+    transparent 100%
+  );
+  filter: blur(0.4px);
+  animation: cos-gold-glint 6.5s ease-in-out infinite;
+}
+
+.cos-hero-composer::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 8%;
+  width: 140px;
+  height: 20px;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center top, rgb(255 224 166 / 0.42), transparent 72%);
+  filter: blur(6px);
+}
+
+.cos-gold-btn {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgb(255 227 182 / 0.6);
+  background: linear-gradient(180deg, #f5d8ae 0%, #e4ae6c 55%, #cf904b 100%);
+  color: #16100a;
+  font-weight: 600;
+  box-shadow:
+    0 0 22px -6px rgb(229 179 114 / 0.55),
+    inset 0 1px 0 rgb(255 247 230 / 0.7);
+  transition: transform 160ms var(--ease-standard), box-shadow 180ms var(--ease-standard), filter 160ms var(--ease-standard);
+}
+
+.cos-gold-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 30px -4px rgb(243 206 153 / 0.72),
+    inset 0 1px 0 rgb(255 249 236 / 0.85);
+}
+
+.cos-gold-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 255 255 / 0.38),
+    transparent
+  );
+  transform: translateX(-120%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.cos-gold-btn:hover:not(:disabled)::after {
+  animation: cos-btn-sheen 680ms ease-out;
+}
+
+.cos-gold-panel {
+  position: relative;
+  overflow: hidden;
+  border-color: rgb(229 179 114 / 0.42);
+  box-shadow:
+    0 0 0 1px rgb(229 179 114 / 0.12),
+    0 0 32px -16px rgb(229 179 114 / 0.28),
+    var(--shadow-card);
+}
+
+.cos-gold-panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 1.5px;
+  width: 24%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 232 184 / 0.85) 50%,
+    transparent 100%
+  );
+  animation: cos-gold-glint 8s ease-in-out infinite;
 }

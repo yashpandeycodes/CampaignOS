@@ -232,9 +232,9 @@ function EvaluationBody({
     metrics.test_cold_start.baseline_recent_median ?? metrics.test_cold_start.baseline_recent_mean;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 cos-fade-up cos-delay-1">
       {/* 1. Model & Evaluation Context */}
-      <Panel padding="md" className="sm:p-6" aria-labelledby="eval-context-heading">
+      <Panel padding="md" className="cos-gold-panel sm:p-6" aria-labelledby="eval-context-heading">
         <PanelHeader>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="accent" size="sm">
@@ -250,26 +250,91 @@ function EvaluationBody({
               Evaluated offline · Not Indian creator catalog
             </Badge>
           </div>
-          <PanelTitle as="h1" id="eval-context-heading" className="mt-3 text-xl sm:text-2xl">
-            Model evaluation &amp; scientific methodology
+          <PanelTitle as="h1" id="eval-context-heading" className="mt-3 inline-flex flex-wrap items-center gap-x-2 text-xl sm:text-2xl">
+            <span>Model evaluation &amp;</span>{" "}
+            <span className="relative inline-flex items-start">
+              <span className="cos-gold-heading">scientific methodology</span>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="cos-sparkle -ml-0.5 -mt-1 h-4 w-4 shrink-0 text-[#f5d8ae]"
+                fill="currentColor"
+              >
+                <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z" />
+              </svg>
+            </span>
           </PanelTitle>
           <PanelDescription className="mt-1.5 text-sm sm:text-[15px]">
-            Held-out chronological evaluation of CampaignOS&apos;s quantile view-prediction model,
-            split-conformal intervals, baseline benchmarks, and proxy budget backtest.
+            Honest check of how well CampaignOS predicts video views on newer unseen posts,
+            compared against simple averages and past-video budget replays. Real creator names are
+            hidden (shown as Creator A, B, C) for privacy and fairness.
           </PanelDescription>
         </PanelHeader>
 
         <PanelContent className="space-y-5">
+          {/* 4 Required Verification Checks (PDF Page 7) — scannable in 5 seconds */}
+          <div
+            aria-label="Four required verification checks"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            <div className="rounded-[var(--radius-md)] border border-positive-border/60 bg-positive-tint/60 p-3.5 text-xs">
+              <p className="font-semibold text-positive-text">1. Tested on newer posts</p>
+              <p className="mt-1 font-medium text-foreground">
+                {formatBenchmarkViews(metrics.test_overall_calibrated.n_rows)} unseen newer videos
+              </p>
+              <p className="mt-1 text-secondary-text">
+                Trained strictly on older videos — no peeking into the future.
+              </p>
+            </div>
+            <div className="rounded-[var(--radius-md)] border border-accent-border/60 bg-accent-tint/50 p-3.5 text-xs">
+              <p className="font-semibold text-accent-hover">2. Compared with 2 baselines</p>
+              <p className="mt-1 font-medium text-foreground">
+                Recent avg + AI-only guess
+              </p>
+              <p className="mt-1 text-secondary-text">
+                AI-only ran on {llmBaseline.status === "ready" ? `${llmBaseline.evaluatedRows}/${llmBaseline.requestedRows}` : "partial"} sampled rows (kept separate).
+              </p>
+            </div>
+            <div className="rounded-[var(--radius-md)] border border-review-border/60 bg-review-tint/50 p-3.5 text-xs">
+              <p className="font-semibold text-review-text">3. 80% safety range check</p>
+              <p className="mt-1 font-medium text-foreground tabular-nums">
+                {formatNullableRate(overallCal.coverage, 2)} caught real views
+              </p>
+              <p className="mt-1 text-secondary-text">
+                Stronger on known creators ({formatNullableRate(metrics.test_warm_history.catboost_quantile.coverage, 2)}) than new ones ({formatNullableRate(coldMetrics.coverage, 2)}).
+              </p>
+            </div>
+            <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5 text-xs">
+              <p className="font-semibold text-foreground">4. Past-video budget replay</p>
+              <p className="mt-1 font-medium text-foreground tabular-nums">
+                {backtest.status === "ready" && backtest.realizedViewsDiffPct !== null
+                  ? `${formatSignedPercentDelta(backtest.realizedViewsDiffPct)} views vs avg`
+                  : "See replay below"}
+              </p>
+              <p className="mt-1 text-secondary-text">
+                Most-followed baseline unavailable — dataset lacked pre-post follower counts.
+              </p>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
-              <p className="text-xs text-muted-text">Model architecture</p>
+              <p className="text-xs text-muted-text">How predictions are made</p>
               <p className="mt-1 text-sm font-semibold text-foreground">
-                3 CatBoost Quantile regressors
+                3 CatBoost range models
               </p>
-              <p className="mt-1 text-xs text-secondary-text tabular-nums">
-                P10 ({metadata.trees.q10} trees) · P50 ({metadata.trees.q50} trees) · P90 (
-                {metadata.trees.q90} trees) on <code className="font-mono">log1p(views)</code>
+              <p className="mt-1 text-xs text-secondary-text">
+                Low, likely, and high view estimates per video
               </p>
+              <details className="mt-1.5 text-[11px] text-muted-text">
+                <summary className="cursor-pointer select-none hover:text-foreground">
+                  Technical specs
+                </summary>
+                <p className="mt-1 tabular-nums">
+                  P10 ({metadata.trees.q10} trees) · P50 ({metadata.trees.q50} trees) · P90 (
+                  {metadata.trees.q90} trees) on <code className="font-mono">log1p(views)</code>
+                </p>
+              </details>
             </div>
 
             <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
@@ -285,15 +350,23 @@ function EvaluationBody({
             </div>
 
             <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
-              <p className="text-xs text-muted-text">Conformal interval coverage</p>
+              <p className="text-xs text-muted-text">80% safety range check</p>
               <p className="mt-1 text-sm font-semibold text-foreground tabular-nums">
-                {formatNullableRate(overallCal.coverage, 2)} observed vs{" "}
-                {formatNullableRate(metrics.nominal_coverage, 0)} nominal
+                {formatNullableRate(overallCal.coverage, 2)} caught vs{" "}
+                {formatNullableRate(metrics.nominal_coverage, 0)} target
               </p>
-              <p className="mt-1 text-xs text-secondary-text tabular-nums">
-                {metrics.calibration_method.replace(/_/g, " ")} (
-                <code className="font-mono">q_hat={metrics.calibration_q_hat_log1p.toFixed(4)}</code>)
+              <p className="mt-1 text-xs text-secondary-text">
+                Individual post view ranges calibrated on earlier videos
               </p>
+              <details className="mt-1.5 text-[11px] text-muted-text">
+                <summary className="cursor-pointer select-none hover:text-foreground">
+                  Technical specs
+                </summary>
+                <p className="mt-1 tabular-nums">
+                  {metrics.calibration_method.replace(/_/g, " ")} (
+                  <code className="font-mono">q_hat={metrics.calibration_q_hat_log1p.toFixed(4)}</code>)
+                </p>
+              </details>
             </div>
 
             <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
@@ -352,32 +425,33 @@ function EvaluationBody({
             </div>
 
             <div className="rounded-[var(--radius-md)] border border-border bg-surface p-4">
-              <h2 className="font-heading text-xs font-semibold uppercase tracking-wide text-muted-text">
-                Cutoff-safe input features &amp; quantile structure
-              </h2>
-              <p className="mt-2 text-xs leading-relaxed text-secondary-text">
-                Every feature is computed strictly before <code className="font-mono">publish_time</code>{" "}
-                from observed past outcomes, with zero post-hoc follower counts:
-              </p>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {metadata.features.map((feat) => (
-                  <Badge
-                    key={feat}
-                    variant={metadata.categorical_features.includes(feat) ? "accent" : "neutral"}
-                    size="sm"
-                    className="font-mono"
-                  >
-                    {feat}
-                    {metadata.categorical_features.includes(feat) ? " (cat)" : ""}
-                  </Badge>
-                ))}
-              </div>
-              <p className="mt-2.5 text-xs leading-relaxed text-muted-text">
-                <strong className="font-medium text-foreground">How quantiles work:</strong> P10
-                estimates a conservative lower scenario, P50 estimates the median (50th percentile,
-                not arithmetic mean), and P90 estimates an upper scenario adjusted via split-conformal
-                calibration.
-              </p>
+              <details className="text-xs">
+                <summary className="cursor-pointer font-heading text-xs font-semibold uppercase tracking-wide text-muted-text select-none">
+                  Technical details: cutoff-safe inputs &amp; quantiles
+                </summary>
+                <p className="mt-2.5 leading-relaxed text-secondary-text">
+                  Every feature is computed strictly before <code className="font-mono">publish_time</code>{" "}
+                  from observed past outcomes, with zero post-hoc follower counts:
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {metadata.features.map((feat) => (
+                    <Badge
+                      key={feat}
+                      variant={metadata.categorical_features.includes(feat) ? "accent" : "neutral"}
+                      size="sm"
+                      className="font-mono"
+                    >
+                      {feat}
+                      {metadata.categorical_features.includes(feat) ? " (cat)" : ""}
+                    </Badge>
+                  ))}
+                </div>
+                <p className="mt-2.5 leading-relaxed text-muted-text">
+                  <strong className="font-medium text-foreground">How quantiles work:</strong> P10
+                  is a conservative lower scenario, P50 is the likely middle (median), and P90 is an
+                  upper scenario adjusted via split-conformal calibration.
+                </p>
+              </details>
             </div>
           </div>
         </PanelContent>
@@ -432,18 +506,18 @@ function EvaluationBody({
 
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                   <MetricComparisonGroup
-                    title="MAE (Mean Absolute Error)"
-                    subtitle="Average absolute miss in views per post"
+                    title="Typical miss per post (MAE)"
+                    subtitle="Average absolute error in views — lower is better"
                     items={seg.maeBars}
                   />
                   <MetricComparisonGroup
-                    title="RMSE (Root Mean Squared Error)"
-                    subtitle="Penalizes large tail misses more heavily"
+                    title="Big-miss penalty (RMSE)"
+                    subtitle="Punishes large misses harder — lower is better"
                     items={seg.rmseBars}
                   />
                   <MetricComparisonGroup
-                    title="WAPE (Weighted Abs. % Error)"
-                    subtitle="Total absolute error divided by total actual views"
+                    title="Overall % miss (WAPE)"
+                    subtitle="Total error ÷ total real views — lower is better"
                     items={seg.wapeBars}
                   />
                 </div>
@@ -610,14 +684,21 @@ function EvaluationBody({
                 </div>
 
                 <div className="min-w-0 rounded-[var(--radius-md)] border border-border bg-subtle p-3.5">
-                  <p className="text-xs text-muted-text">Creator privacy disclosure</p>
-                  <p className="mt-1 font-mono text-sm font-semibold text-foreground">
-                    creator_names_sent: {String(llmBaseline.creatorNamesSent)}
+                  <p className="text-xs text-muted-text">Creator privacy</p>
+                  <p className="mt-1 text-sm font-semibold text-foreground">
+                    Creator names hidden
                   </p>
                   <p className="mt-1 text-xs text-secondary-text">
-                    {llmBaseline.featuresProvided.length} pre-publication features only · zero
-                    creator names or targets sent
+                    Only {llmBaseline.featuresProvided.length} pre-post stats sent — no names or results
                   </p>
+                  <details className="mt-1.5 text-[11px] text-muted-text">
+                    <summary className="cursor-pointer select-none hover:text-foreground">
+                      Technical flag
+                    </summary>
+                    <p className="mt-1 font-mono">
+                      creator_names_sent: {String(llmBaseline.creatorNamesSent)}
+                    </p>
+                  </details>
                 </div>
               </div>
 
@@ -771,15 +852,14 @@ function EvaluationBody({
           <PanelHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <PanelTitle as="h2" id="eval-calibration-heading">
-                Prediction interval calibration
+                How often real views landed inside our range
               </PanelTitle>
               <Badge variant="neutral" size="sm" className="tabular-nums">
-                Nominal target: {formatNullableRate(metrics.nominal_coverage, 0)}
+                Target: {formatNullableRate(metrics.nominal_coverage, 0)}
               </Badge>
             </div>
             <PanelDescription>
-              Coverage measures how often actual outcomes land between P10 and P90. Lower observed
-              coverage indicates wider temporal shift or higher uncertainty for that cohort.
+              Measures how often actual views landed between our low (P10) and high (P90) estimates.
             </PanelDescription>
           </PanelHeader>
 
@@ -789,11 +869,11 @@ function EvaluationBody({
               rows={coverageRows}
             />
 
-            <div className="rounded-[var(--radius-md)] border border-border bg-subtle p-3.5 text-xs">
-              <p className="font-medium text-foreground">
-                Held-out quantile pinball losses (overall n = {metrics.test_overall_calibrated.n_rows})
-              </p>
-              <dl className="mt-2 grid grid-cols-1 gap-2 min-[375px]:grid-cols-3">
+            <details className="rounded-[var(--radius-md)] border border-border bg-subtle p-3 text-xs">
+              <summary className="cursor-pointer font-medium text-foreground select-none">
+                Technical audit: quantile pinball losses (n = {metrics.test_overall_calibrated.n_rows})
+              </summary>
+              <dl className="mt-2.5 grid grid-cols-1 gap-2 min-[375px]:grid-cols-3">
                 <div>
                   <dt className="text-muted-text">q10 loss (↓)</dt>
                   <dd className="mt-0.5 tabular-nums font-medium text-foreground">
@@ -813,7 +893,7 @@ function EvaluationBody({
                   </dd>
                 </div>
               </dl>
-            </div>
+            </details>
 
             <p className="text-xs leading-relaxed text-muted-text">
               Important distinction:{" "}
@@ -831,15 +911,14 @@ function EvaluationBody({
           <PanelHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <PanelTitle as="h2" id="eval-cold-start-heading">
-                Cold-start evaluation (n = {metrics.test_cold_start.n_rows})
+                Brand-new creators (cold start, n = {metrics.test_cold_start.n_rows})
               </PanelTitle>
               <Badge variant="review" size="sm">
-                history_count == 0
+                No past posts
               </Badge>
             </div>
             <PanelDescription>
-              Evaluates posts published by creators with zero prior observed trending snapshots before{" "}
-              <code className="font-mono">publish_time</code>.
+              Posts from creators with zero prior trending videos before publishing.
             </PanelDescription>
           </PanelHeader>
 
@@ -924,7 +1003,7 @@ function EvaluationBody({
                 Chronological partitions ({formatBenchmarkViews(bundle.totalPosts)} total unique posts)
               </span>
               <span className="text-muted-text">
-                Invariant verified: <code className="font-mono">prev.target_observed_at_max &lt; next.prediction_at_min</code>
+                Strict forward time order — no future data leaks into training
               </span>
             </div>
             <div
@@ -1087,15 +1166,16 @@ function EvaluationBody({
         <PanelHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <PanelTitle as="h2" id="eval-backtest-heading">
-              Proxy budget allocation backtest
+              Past-video budget replay (proxy backtest)
             </PanelTitle>
             <Badge variant="review" size="sm">
               Simulated flat pricing · Proxy replay
             </Badge>
           </div>
           <PanelDescription>
-            Historical top-K post selection replay over the held-out test split using simulated equal
-            per-post pricing. Distinct from live OR-Tools campaign allocations and real campaign ROI.
+            If we spent the same simulated budget on past unseen videos, how would our model&apos;s
+            picks compare with picking the highest recent-average posts? This is a historical proxy
+            replay — not real campaign ROI.
           </PanelDescription>
         </PanelHeader>
 
@@ -1362,12 +1442,17 @@ function EvaluationBody({
                   {metadata.pandas_version}
                 </dd>
               </div>
-              <div className="space-y-1 pt-1">
-                <dt className="text-muted-text">Dataset SHA-256 fingerprint</dt>
-                <dd className="break-all font-mono text-[11px] text-secondary-text">
-                  {manifest.dataset_fingerprint}
-                </dd>
-              </div>
+              <details className="pt-1">
+                <summary className="cursor-pointer select-none text-muted-text hover:text-foreground">
+                  Technical audit checksum (SHA-256)
+                </summary>
+                <dl className="mt-1.5 space-y-1">
+                  <dt className="sr-only">Dataset SHA-256 fingerprint</dt>
+                  <dd className="break-all font-mono text-[11px] text-secondary-text">
+                    {manifest.dataset_fingerprint}
+                  </dd>
+                </dl>
+              </details>
             </dl>
 
             {bundle.warnings.length > 0 ? (

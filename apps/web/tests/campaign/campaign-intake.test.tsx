@@ -92,7 +92,7 @@ describe("CampaignIntake (Phase 4 Workspace Handoff)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry connection" }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Connected · Mock ML\/LLM · simulated creators/i)).toBeInTheDocument();
+      expect(screen.getByText(/Connected · Demo mode/i)).toBeInTheDocument();
     });
 
     fireEvent.change(screen.getByLabelText("Campaign brief"), {

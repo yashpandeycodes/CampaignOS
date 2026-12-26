@@ -44,17 +44,17 @@ export function ExamplePrompts({
   onSelect,
 }: ExamplePromptsProps) {
   return (
-    <section aria-labelledby="example-prompts-heading" className="space-y-3">
+    <section aria-labelledby="example-prompts-heading" className="cos-fade-up cos-delay-3 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="example-prompts-heading" className="text-xs font-medium text-muted-text">
+        <h2 id="example-prompts-heading" className="font-heading text-sm font-semibold text-foreground">
           Try an example campaign brief
         </h2>
         <span className="text-xs text-muted-text">
-          Populates composer for editing (omit budget to preview clarification)
+          Click an example to try it — or remove the budget to see follow-up questions
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
         {EXAMPLE_CAMPAIGN_PROMPTS.map((item) => {
           const isSelected = selectedId === item.id;
 
@@ -66,19 +66,22 @@ export function ExamplePrompts({
               aria-pressed={isSelected}
               onClick={() => onSelect(item)}
               className={cn(
-                "flex cursor-pointer flex-col items-start gap-2 rounded-[var(--radius-lg)] border p-4 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
+                "cos-example-card group flex cursor-pointer flex-col items-start gap-2 rounded-[var(--radius-lg)] border p-4 text-left transition-all duration-[var(--duration-normal)] ease-[var(--ease-standard)]",
                 "disabled:pointer-events-none disabled:border-border-disabled disabled:bg-disabled-bg disabled:text-disabled-text",
                 FOCUS_RING_CLASS,
                 isSelected
-                  ? "border-accent-border bg-selected"
-                  : "border-border bg-surface shadow-[var(--shadow-card)] hover:bg-hover",
+                  ? "border-accent-border bg-selected shadow-[0_0_24px_-10px_rgba(229,179,114,0.4)]"
+                  : "border-border bg-[#14100d]/85 hover:-translate-y-0.5 hover:border-accent-border hover:bg-[#1c1611]",
               )}
             >
               <div className="flex w-full items-center justify-between gap-2">
                 <span className="font-heading text-sm font-semibold text-foreground">
                   {item.label}
                 </span>
-                <Badge variant={isSelected ? "accent" : "neutral"} className="tabular-nums">
+                <Badge
+                  variant={isSelected ? "accent" : "neutral"}
+                  className="border-transparent bg-transparent px-0 text-xs font-semibold text-accent tabular-nums"
+                >
                   {item.budgetHint}
                 </Badge>
               </div>

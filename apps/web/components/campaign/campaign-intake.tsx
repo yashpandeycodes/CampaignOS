@@ -231,7 +231,7 @@ export function CampaignIntake({
           navigation={
             <nav
               aria-label="Workspace views"
-              className="flex max-w-full items-center gap-1 overflow-x-auto rounded-[var(--radius-md)] border border-border bg-subtle p-0.5"
+              className="flex max-w-full items-center gap-4 overflow-x-auto px-1"
             >
               <button
                 type="button"
@@ -243,10 +243,10 @@ export function CampaignIntake({
                   });
                 }}
                 className={cn(
-                  "min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] sm:px-3",
+                  "min-h-9 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-1 py-1.5 text-sm font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
                   FOCUS_RING_CLASS,
                   intake.workspaceView === "brief"
-                    ? "border-border-control bg-surface text-foreground shadow-xs"
+                    ? "border-accent text-foreground"
                     : "border-transparent text-secondary-text hover:text-foreground",
                 )}
               >
@@ -263,10 +263,10 @@ export function CampaignIntake({
                     focusMainRegion();
                   }}
                   className={cn(
-                    "min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] sm:px-3",
+                    "min-h-9 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-1 py-1.5 text-sm font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
                     FOCUS_RING_CLASS,
                     intake.workspaceView === "plan"
-                      ? "border-border-control bg-surface text-foreground shadow-xs"
+                      ? "border-accent text-foreground"
                       : "border-transparent text-secondary-text hover:text-foreground",
                   )}
                 >
@@ -281,10 +281,10 @@ export function CampaignIntake({
                   focusMainRegion();
                 }}
                 className={cn(
-                  "min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] sm:px-3",
+                  "min-h-9 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-1 py-1.5 text-sm font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
                   FOCUS_RING_CLASS,
                   intake.workspaceView === "evaluation"
-                    ? "border-border-control bg-surface text-foreground shadow-xs"
+                    ? "border-accent text-foreground"
                     : "border-transparent text-secondary-text hover:text-foreground",
                 )}
               >
@@ -337,17 +337,31 @@ export function CampaignIntake({
           />
         ) : undefined
       }
-      contentClassName={showWorkspace || showEvaluation ? "py-6 sm:py-8" : "max-w-3xl py-6 sm:py-9"}
+      contentClassName={showWorkspace || showEvaluation ? "py-6 sm:py-8" : "max-w-[1040px] py-10 sm:py-14"}
     >
-      <DecisionRegion className="space-y-6">
+      <DecisionRegion className="space-y-8">
         {!showWorkspace && !showEvaluation ? (
-          <div className="space-y-1.5">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-[28px] sm:leading-tight">
-              What are we planning today?
+          <div className="cos-fade-up cos-delay-1 space-y-2 text-center">
+            <h1 className="font-heading inline-flex flex-wrap items-center justify-center gap-x-2 text-3xl font-bold tracking-tight text-foreground sm:text-[42px] sm:leading-tight">
+              <span>What are we</span>{" "}
+              <span className="relative inline-flex items-start">
+                <span className="cos-gold-heading">planning today?</span>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className="cos-sparkle -ml-0.5 -mt-1.5 h-5 w-5 shrink-0 text-[#f5d8ae] sm:h-6 sm:w-6"
+                  fill="currentColor"
+                >
+                  <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z" />
+                </svg>
+              </span>
             </h1>
-            <p className="text-sm leading-relaxed text-secondary-text sm:text-base">
+            <p className="mx-auto max-w-2xl text-sm leading-relaxed text-secondary-text sm:text-base">
               Describe your campaign goal. We&apos;ll help you decide where your creator budget
               should go.
+            </p>
+            <p className="mx-auto text-xs text-muted-text">
+              Every number comes from our trained model or data — AI never invents prices or views.
             </p>
           </div>
         ) : null}
