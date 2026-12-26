@@ -133,6 +133,7 @@ export class ApiClient {
         method,
         headers,
         body: serializedBody,
+        credentials: "include",
         signal: controller.signal,
       });
 

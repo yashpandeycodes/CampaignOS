@@ -33,11 +33,11 @@ export function ContextPanel({
       id="decision-context"
       aria-label={ariaLabel ?? title}
       className={cn(
-        "w-full shrink-0 scroll-mt-28 rounded-[var(--radius-lg)] border border-border bg-surface shadow-[var(--shadow-card)] lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:w-72 lg:scroll-mt-20 lg:overflow-y-auto xl:w-80 2xl:w-88",
+        "w-full shrink-0 scroll-mt-28 rounded-[var(--radius-lg)] border border-border bg-surface shadow-[var(--shadow-card)] lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:w-80 lg:scroll-mt-20 lg:overflow-y-auto xl:w-[340px] 2xl:w-96",
         className,
       )}
     >
-      <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3.5">
+      <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0">
           <h2 className="font-heading text-sm font-semibold text-foreground">{title}</h2>
           {subtitle ? <p className="mt-0.5 text-xs text-muted-text">{subtitle}</p> : null}
@@ -56,7 +56,7 @@ export function ContextPanel({
         </div>
       </div>
 
-      <div className="p-4">{children}</div>
+      <div className="p-5">{children}</div>
     </aside>
   );
 }

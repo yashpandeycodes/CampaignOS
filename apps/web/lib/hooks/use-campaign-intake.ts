@@ -554,6 +554,7 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
   const verifySeqRef = useRef(0);
   const verifyAbortRef = useRef<AbortController | null>(null);
+  const continuedCampaignIdRef = useRef<string | null>(null);
 
   const creatorsAbortRef = useRef<AbortController | null>(null);
   const creatorsLoadedRef = useRef(false);
@@ -836,9 +837,12 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
 
     try {
       const result = await servicesRef.current.createPlan(
-        { goal_text: trimmed },
+        continuedCampaignIdRef.current
+          ? { goal_text: trimmed, campaign_id: continuedCampaignIdRef.current }
+          : { goal_text: trimmed },
         { signal: controller.signal },
       );
+      continuedCampaignIdRef.current = null;
 
       if (seq !== planSeqRef.current || controller.signal.aborted) {
         return;
@@ -1700,6 +1704,72 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     }
   }, [plan]);
 
+  /**
+   * Action A (Read-Only): Restore a complete saved CampaignPlanResponse snapshot
+   * directly into the existing CampaignWorkspace without invoking ML/LLM/optimizer.
+   */
+  const restoreSavedPlan = useCallback(
+    (savedPlan: CampaignPlanResponse, originalBrief?: string) => {
+      continuedCampaignIdRef.current = null;
+      setPlan(savedPlan);
+      setRevisions([savedPlan]);
+      setActiveRevisionIndex(0);
+      setIntermediateParentMap({});
+      setCompareMode(false);
+      setRefinementError(null);
+      setRefinementClarification(null);
+      setRefinementClarifyError(null);
+      setApprovalError(null);
+      setErrorState(null);
+      setBriefValidationError(null);
+      setVerifyStatus("idle");
+      setVerifyError(null);
+      if (originalBrief) {
+        setBrief(originalBrief);
+      } else if (savedPlan.interpreted_goal?.summary) {
+        setBrief(savedPlan.interpreted_goal.summary);
+      }
+      if (savedPlan.status === "needs_clarification") {
+        setPreEvaluationView("brief");
+        setWorkspaceView("brief");
+        setUiStatus("needs_clarification");
+      } else {
+        setPreEvaluationView("plan");
+        setWorkspaceView("plan");
+        setUiStatus("draft_ready");
+      }
+    },
+    [],
+  );
+
+  /**
+   * Action B (Continue / Optimize): Prefill the existing brief composer with a saved
+   * campaign's original input and retain its campaign_id so submitting revised
+   * requirements executes the existing AI/ML engine and saves a new immutable version.
+   */
+  const continueSavedCampaign = useCallback(
+    (savedPlan: CampaignPlanResponse, originalBrief?: string) => {
+      continuedCampaignIdRef.current = savedPlan.campaign_id;
+      setPlan(savedPlan);
+      setRevisions([savedPlan]);
+      setActiveRevisionIndex(0);
+      setCompareMode(false);
+      setErrorState(null);
+      setBriefValidationError(null);
+      setRefinementError(null);
+      setApprovalError(null);
+      if (originalBrief) {
+        setBrief(originalBrief);
+      } else if (savedPlan.interpreted_goal?.summary) {
+        setBrief(savedPlan.interpreted_goal.summary);
+      }
+      setPreEvaluationView("brief");
+      setWorkspaceView("brief");
+      setUiStatus("idle");
+    },
+    [],
+  );
+
   const switchToEvaluation = useCallback(() => {
     if (workspaceView !== "evaluation") {
       setPreEvaluationView(workspaceView);
@@ -1892,6 +1962,8 @@ export function useCampaignIntake(options: UseCampaignIntakeOptions = {}) {
     verifySavedPlan,
     switchToBrief,
     switchToPlan,
+    restoreSavedPlan,
+    continueSavedCampaign,
     switchToEvaluation,
     returnFromEvaluation,
     editBrief,

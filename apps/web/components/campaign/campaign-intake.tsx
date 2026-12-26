@@ -190,6 +190,39 @@ export function CampaignIntake({
     });
   };
 
+  useEffect(() => {
+    const onRestorePlan = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ plan: CampaignPlanResponse; originalBrief?: string }>
+      ).detail;
+      if (!detail?.plan) return;
+      setContextCollapsed(false);
+      intake.restoreSavedPlan(detail.plan, detail.originalBrief);
+      window.requestAnimationFrame(() => {
+        const main = document.getElementById("main-content");
+        if (main instanceof HTMLElement) {
+          main.focus();
+        }
+      });
+    };
+    const onContinueCampaign = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ plan: CampaignPlanResponse; originalBrief?: string }>
+      ).detail;
+      if (!detail?.plan) return;
+      intake.continueSavedCampaign(detail.plan, detail.originalBrief);
+      window.requestAnimationFrame(() => {
+        composerRef.current?.focus();
+      });
+    };
+    window.addEventListener("campaignos:restore-plan", onRestorePlan);
+    window.addEventListener("campaignos:continue-campaign", onContinueCampaign);
+    return () => {
+      window.removeEventListener("campaignos:restore-plan", onRestorePlan);
+      window.removeEventListener("campaignos:continue-campaign", onContinueCampaign);
+    };
+  }, [intake]);
+
   const evaluationModel = useMemo(
     () =>
       buildModelEvaluationViewModel(evaluationArtifacts ?? DEFAULT_EVALUATION_ARTIFACTS, {

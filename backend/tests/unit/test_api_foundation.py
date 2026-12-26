@@ -213,7 +213,8 @@ def test_cors_preflight_allows_all_origins_and_headers() -> None:
         },
     )
     assert resp.status_code == 200
-    assert resp.headers.get("access-control-allow-origin") == "*"
+    assert resp.headers.get("access-control-allow-origin") == "http://localhost:3099"
+    assert resp.headers.get("access-control-allow-credentials") == "true"
     allow_methods = resp.headers.get("access-control-allow-methods", "")
     for method in ("GET", "POST", "OPTIONS"):
         assert method in allow_methods

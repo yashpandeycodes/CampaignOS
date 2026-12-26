@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { AccountWorkspaceBar } from "@/components/workspace/account-workspace-bar";
 import { cn } from "@/lib/utils";
 
 export interface WorkspaceHeaderProps {
@@ -45,6 +46,7 @@ export function WorkspaceHeader({
 
         <div className="order-2 flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 lg:order-3 lg:shrink-0">
           {actions}
+          <AccountWorkspaceBar />
           <ThemeToggle />
         </div>
       </div>

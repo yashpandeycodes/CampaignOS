@@ -184,7 +184,7 @@ export function DecisionContextPanel({
                 </Badge>
               </div>
               <p className="text-[11px] text-muted-text">
-                Client-side session log (not persistent history).
+                Recent actions in this session.
               </p>
               <ul className="space-y-2">
                 {refinementActivities.slice(0, 5).map((item) => (
