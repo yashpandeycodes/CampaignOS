@@ -7,18 +7,23 @@ export const buttonVariants = cva(
   [
     "inline-flex max-w-full items-center justify-center gap-2 whitespace-normal text-center sm:whitespace-nowrap rounded-[var(--radius-md)] font-medium",
     "transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)]",
-    "disabled:pointer-events-none disabled:border-border-disabled disabled:bg-disabled-bg disabled:text-disabled-text",
+    "disabled:pointer-events-none disabled:bg-none disabled:bg-[#1d2229] disabled:border-white/[0.06] disabled:text-[#6d7b8f] disabled:shadow-[var(--shadow-neu-inset)]",
     "cursor-pointer select-none",
     FOCUS_RING_CLASS,
   ].join(" "),
   {
     variants: {
       variant: {
-        primary: "bg-accent text-accent-foreground hover:bg-accent-hover shadow-xs",
-        secondary: "border border-border bg-subtle text-foreground hover:bg-hover",
-        outline: "border border-border-control bg-surface text-foreground hover:bg-hover",
-        ghost: "bg-transparent text-secondary-text hover:bg-hover hover:text-foreground",
-        destructive: "bg-destructive-text text-destructive-foreground hover:bg-destructive-accent",
+        primary:
+          "border border-[#4db8ff]/40 bg-[linear-gradient(180deg,#24a8ff_0%,#0074e4_100%)] text-accent-foreground shadow-[var(--shadow-skeuo-btn)] hover:brightness-110 active:translate-y-[1px] active:shadow-[var(--shadow-skeuo-btn-pressed)]",
+        secondary:
+          "border border-white/[0.08] bg-[linear-gradient(145deg,#2a313b,#1c2128)] text-foreground shadow-[var(--shadow-neu-raised-sm)] hover:brightness-110 active:translate-y-[1px] active:shadow-[var(--shadow-neu-inset)]",
+        outline:
+          "border border-white/[0.12] bg-[linear-gradient(180deg,#272d36_0%,#1b1f26_100%)] text-foreground shadow-[var(--shadow-neu-raised-sm)] hover:border-accent-border hover:brightness-110 active:translate-y-[1px] active:shadow-[var(--shadow-neu-inset)]",
+        ghost:
+          "bg-transparent text-secondary-text hover:bg-hover hover:text-foreground active:shadow-[var(--shadow-neu-inset)]",
+        destructive:
+          "border border-red-400/40 bg-[linear-gradient(180deg,#ef4444_0%,#b91c1c_100%)] text-destructive-foreground shadow-[0_0_16px_rgb(239_68_68/0.35),0_4px_10px_rgb(0_0_0/0.45),inset_0_1px_0_rgb(255_255_255/0.35)] hover:brightness-110 active:translate-y-[1px]",
       },
       size: {
         sm: "h-8 px-3 text-xs",

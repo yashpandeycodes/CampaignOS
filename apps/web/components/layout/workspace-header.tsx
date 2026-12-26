@@ -21,11 +21,11 @@ export function WorkspaceHeader({
   return (
     <header
       className={cn(
-        "relative z-[var(--z-header)] border-b border-border bg-surface/95 backdrop-blur-xs md:sticky md:top-0",
+        "relative z-[var(--z-header)] border-b border-white/[0.07] bg-[#1b2026]/90 shadow-[0_8px_24px_rgb(0_0_0/0.45),inset_0_-1px_0_rgb(255_255_255/0.04)] backdrop-blur-md md:sticky md:top-0",
         className,
       )}
     >
-      <div className="mx-auto flex min-h-14 w-full max-w-[1440px] flex-wrap items-center justify-between gap-2.5 px-4 py-2 sm:gap-3 sm:px-6">
+      <div className="mx-auto flex min-h-16 w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           {brandMark}
           <div className="min-w-0">

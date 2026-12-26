@@ -86,10 +86,16 @@ export function BriefComposer({
       aria-busy={isSubmitting}
       aria-label="Campaign brief composer"
     >
-      <Panel padding="md" className="sm:p-5">
-        <PanelContent className="mt-0 space-y-3">
+      <Panel
+        padding="none"
+        className="overflow-hidden focus-within:border-accent-border"
+      >
+        <PanelContent className="mt-0 space-y-2.5 p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor={textareaId} className="text-xs font-medium text-muted-text">
+            <label
+              htmlFor={textareaId}
+              className="text-xs font-semibold uppercase tracking-wider text-muted-text"
+            >
               Campaign brief
             </label>
             {value.length > 0 && onClear ? (
@@ -117,7 +123,7 @@ export function BriefComposer({
             invalid={Boolean(effectiveValidationError)}
             aria-describedby={describedBy}
             placeholder="Describe your product, target audience, timeline, and budget in plain language..."
-            className="min-h-[112px] text-sm sm:text-[15px]"
+            className="min-h-[96px] resize-none text-sm leading-relaxed sm:text-[15px]"
           />
 
           {effectiveValidationError ? (
@@ -189,14 +195,14 @@ export function BriefComposer({
           ) : null}
         </PanelContent>
 
-        <PanelFooter className="mt-4 flex-col-reverse items-stretch justify-between gap-3 pt-3 sm:flex-row sm:items-center">
+        <PanelFooter className="mt-0 flex-col-reverse items-stretch justify-between gap-3 border-t border-border/80 bg-subtle/80 px-4 py-3 sm:flex-row sm:items-center sm:px-6">
           <p id={hintId} className="text-xs text-muted-text">
             Press{" "}
-            <kbd className="rounded border border-border bg-subtle px-1 py-0.5 font-mono text-[11px]">
+            <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] shadow-2xs">
               Enter
             </kbd>{" "}
             for a new line ·{" "}
-            <kbd className="rounded border border-border bg-subtle px-1 py-0.5 font-mono text-[11px]">
+            <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] shadow-2xs">
               Ctrl/Cmd + Enter
             </kbd>{" "}
             to submit
@@ -209,7 +215,7 @@ export function BriefComposer({
             loading={isSubmitting}
             disabled={!canSubmit}
             trailingIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
-            className="w-full sm:w-auto"
+            className="w-full shadow-sm sm:w-auto"
           >
             {isSubmitting ? "Generating plan…" : "Generate plan"}
           </Button>

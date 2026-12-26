@@ -31,6 +31,7 @@ import {
   CoverageCalibrationChart,
   MetricComparisonGroup,
 } from "@/components/evaluation/metric-comparison-bar";
+import { ExecutiveEvaluationView } from "@/components/evaluation/executive-evaluation-view";
 import {
   formatBenchmarkViews,
   type ModelEvaluationViewModel,
@@ -72,6 +73,7 @@ export function ModelEvaluationView({
   onReturnToCampaign,
 }: ModelEvaluationViewProps) {
   const [selectedSegment, setSelectedSegment] = useState<"overall" | "warm" | "cold">("overall");
+  const [viewMode, setViewMode] = useState<"executive" | "technical">("executive");
 
   const { runtimeContext, creatorAlignment, llmBaseline } = evaluation;
   const isMockRuntime =
@@ -79,12 +81,21 @@ export function ModelEvaluationView({
 
   return (
     <div className="space-y-6">
-      {/* Return context bar preserving active campaign/brief */}
-      {onReturnToCampaign && returnLabel ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-surface px-4 py-2.5 shadow-[var(--shadow-card)]">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-secondary-text">
-            {runtimeContext.activePlanId ? (
-              <>
+      {/* Top Bar: Return Context + Executive / Technical View Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-border bg-surface px-4 py-2.5 shadow-[var(--shadow-card)]">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-secondary-text">
+          {onReturnToCampaign && returnLabel ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onReturnToCampaign}
+                leadingIcon={<ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                {returnLabel}
+              </Button>
+              {runtimeContext.activePlanId ? (
                 <Badge
                   variant={
                     runtimeContext.activePlanStatus === "approved"
@@ -102,27 +113,49 @@ export function ModelEvaluationView({
                       ? "Clarification pending"
                       : "Active draft"}
                 </Badge>
-                <span className="font-mono text-foreground">{runtimeContext.activePlanId}</span>
-                <span>remains preserved while you inspect model benchmarks.</span>
-              </>
-            ) : (
-              <span>Your active brief and session progress are preserved when you return.</span>
-            )}
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onReturnToCampaign}
-            leadingIcon={<ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />}
-          >
-            {returnLabel}
-          </Button>
+              ) : null}
+            </>
+          ) : (
+            <span className="font-medium text-foreground">Model Evaluation</span>
+          )}
         </div>
-      ) : null}
 
-      {/* Runtime provenance distinction notice */}
-      {isMockRuntime ? (
+        <div
+          role="group"
+          aria-label="Evaluation view mode"
+          className="inline-flex items-center rounded-[var(--radius-md)] border border-border bg-subtle p-0.5"
+        >
+          <button
+            type="button"
+            aria-pressed={viewMode === "executive"}
+            onClick={() => setViewMode("executive")}
+            className={cn(
+              "cursor-pointer rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-semibold transition-colors",
+              viewMode === "executive"
+                ? "bg-surface text-foreground shadow-xs"
+                : "text-secondary-text hover:text-foreground",
+            )}
+          >
+            Executive View
+          </button>
+          <button
+            type="button"
+            aria-pressed={viewMode === "technical"}
+            onClick={() => setViewMode("technical")}
+            className={cn(
+              "cursor-pointer rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-semibold transition-colors",
+              viewMode === "technical"
+                ? "bg-surface text-foreground shadow-xs"
+                : "text-secondary-text hover:text-foreground",
+            )}
+          >
+            Technical Audit
+          </button>
+        </div>
+      </div>
+
+      {/* Runtime provenance distinction notice (shown in Technical Audit only) */}
+      {viewMode === "technical" && isMockRuntime ? (
         <Alert
           variant="review"
           icon={<AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-review-accent" aria-hidden="true" />}
@@ -195,6 +228,11 @@ export function ModelEvaluationView({
             }
           />
         </Panel>
+      ) : viewMode === "executive" ? (
+        <ExecutiveEvaluationView
+          evaluation={evaluation}
+          onOpenTechnicalAudit={() => setViewMode("technical")}
+        />
       ) : (
         <EvaluationBody
           evaluation={evaluation}
@@ -231,10 +269,40 @@ function EvaluationBody({
   const coldBaseline =
     metrics.test_cold_start.baseline_recent_median ?? metrics.test_cold_start.baseline_recent_mean;
 
+  const jumpSections = [
+    { id: "eval-section-overview", label: "Overview" },
+    { id: "eval-section-baselines", label: "Baselines" },
+    { id: "eval-section-llm", label: "LLM Baseline" },
+    { id: "eval-section-calibration", label: "Calibration" },
+    { id: "eval-section-cohorts", label: "Warm vs Cold" },
+    { id: "eval-section-temporal", label: "Splits" },
+    { id: "eval-section-backtest", label: "Backtest" },
+    { id: "eval-section-limits", label: "Limits" },
+  ];
+
   return (
     <div className="space-y-6">
+      {/* Sticky Section Jump Bar */}
+      <nav
+        aria-label="Model evaluation sections"
+        className="sticky top-[65px] z-20 -mx-1 flex items-center gap-1.5 overflow-x-auto rounded-[var(--radius-lg)] border border-border/90 bg-surface/90 px-2 py-2 shadow-[var(--shadow-card)] backdrop-blur-md"
+      >
+        <span className="shrink-0 pl-1.5 pr-1 text-[11px] font-semibold uppercase tracking-wider text-muted-text">
+          Jump to
+        </span>
+        {jumpSections.map((sec) => (
+          <a
+            key={sec.id}
+            href={`#${sec.id}`}
+            className="shrink-0 whitespace-nowrap rounded-full border border-transparent bg-subtle px-3 py-1 text-xs font-medium text-secondary-text transition-colors hover:border-accent-border hover:bg-accent-tint hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {sec.label}
+          </a>
+        ))}
+      </nav>
+
       {/* 1. Model & Evaluation Context */}
-      <Panel padding="md" className="sm:p-6" aria-labelledby="eval-context-heading">
+      <Panel id="eval-section-overview" padding="md" className="scroll-mt-32 sm:p-6" aria-labelledby="eval-context-heading">
         <PanelHeader>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="accent" size="sm">
@@ -385,9 +453,10 @@ function EvaluationBody({
 
       {/* 2. Historical Baseline & CatBoost ML Comparison */}
       <Panel
+        id="eval-section-baselines"
         role="region"
         padding="md"
-        className="sm:p-6"
+        className="scroll-mt-32 sm:p-6"
         aria-labelledby="eval-baselines-heading"
       >
         <PanelHeader>
@@ -502,9 +571,10 @@ function EvaluationBody({
 
       {/* 2B. Standalone LLM-Only Forecasting Benchmark */}
       <Panel
+        id="eval-section-llm"
         role="region"
         padding="md"
-        className="sm:p-6"
+        className="scroll-mt-32 sm:p-6"
         aria-labelledby="eval-llm-benchmark-heading"
       >
         <PanelHeader>
@@ -767,7 +837,7 @@ function EvaluationBody({
 
       {/* 3. Conformal Calibration & Cold-Start Evaluation */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Panel padding="md" className="sm:p-6" aria-labelledby="eval-calibration-heading">
+        <Panel id="eval-section-calibration" padding="md" className="scroll-mt-32 sm:p-6" aria-labelledby="eval-calibration-heading">
           <PanelHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <PanelTitle as="h2" id="eval-calibration-heading">
@@ -827,7 +897,7 @@ function EvaluationBody({
           </PanelContent>
         </Panel>
 
-        <Panel padding="md" className="sm:p-6" aria-labelledby="eval-cold-start-heading">
+        <Panel id="eval-section-cohorts" padding="md" className="scroll-mt-32 sm:p-6" aria-labelledby="eval-cold-start-heading">
           <PanelHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <PanelTitle as="h2" id="eval-cold-start-heading">
@@ -900,7 +970,7 @@ function EvaluationBody({
       </div>
 
       {/* 4. Temporal Validation & Creator Identity Alignment */}
-      <Panel padding="md" className="sm:p-6" aria-labelledby="eval-temporal-heading">
+      <Panel id="eval-section-temporal" padding="md" className="scroll-mt-32 sm:p-6" aria-labelledby="eval-temporal-heading">
         <PanelHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <PanelTitle as="h2" id="eval-temporal-heading">
@@ -1083,7 +1153,7 @@ function EvaluationBody({
       </Panel>
 
       {/* 5. Proxy Budget Allocation Backtest */}
-      <Panel padding="md" className="sm:p-6" aria-labelledby="eval-backtest-heading">
+      <Panel id="eval-section-backtest" padding="md" className="scroll-mt-32 sm:p-6" aria-labelledby="eval-backtest-heading">
         <PanelHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <PanelTitle as="h2" id="eval-backtest-heading">
@@ -1244,7 +1314,7 @@ function EvaluationBody({
 
       {/* 6. Honest Limitations & Provenance */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Panel padding="md" className="sm:p-6" aria-labelledby="eval-limitations-heading">
+        <Panel id="eval-section-limits" padding="md" className="scroll-mt-32 sm:p-6" aria-labelledby="eval-limitations-heading">
           <PanelHeader>
             <div className="flex items-center gap-2">
               <Layers className="h-4 w-4 text-review-accent" aria-hidden="true" />

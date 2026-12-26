@@ -226,6 +226,7 @@ describe("Phase 10 — Dynamic Runtime Provenance, Fallbacks & Mixed Modes", () 
     });
 
     render(<ModelEvaluationView evaluation={model} />);
+    fireEvent.click(screen.getByRole("button", { name: "Technical Audit" }));
     expect(
       screen.getByText(/Live CatBoost ML active with simulated creators — active catalog runs cold-start inference/i),
     ).toBeInTheDocument();

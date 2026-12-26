@@ -110,7 +110,7 @@ export function BudgetAllocationBar({
       <div
         role="img"
         aria-label={barSummary}
-        className="flex h-5 w-full overflow-hidden rounded-[var(--radius-sm)] border border-border bg-subtle"
+        className="flex h-5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#13171c] p-[2px] shadow-[var(--shadow-neu-inset)]"
       >
         {segments.map((seg) => {
           const isSelected = selectedCreatorId === seg.creator_id;

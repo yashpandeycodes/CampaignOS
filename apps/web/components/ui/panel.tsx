@@ -2,13 +2,18 @@ import type { HTMLAttributes } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const panelVariants = cva("rounded-[var(--radius-lg)] border border-border", {
-  variants: {
-    variant: {
-      default: "bg-surface shadow-[var(--shadow-card)]",
-      subtle: "bg-subtle",
-      selected: "border-accent-border bg-selected",
-    },
+const panelVariants = cva(
+  "rounded-[var(--radius-lg)] border border-white/[0.07] transition-shadow duration-[var(--duration-normal)]",
+  {
+    variants: {
+      variant: {
+        default:
+          "bg-[linear-gradient(145deg,#272d36,#1a1e24)] shadow-[var(--shadow-neu-raised)]",
+        subtle:
+          "border-white/[0.05] bg-[#161a1f] shadow-[var(--shadow-neu-inset)]",
+        selected:
+          "border-accent-border bg-[linear-gradient(145deg,#1b2c40,#141e2b)] shadow-[0_0_20px_rgb(14_150_255/0.14),var(--shadow-neu-raised)]",
+      },
     padding: {
       none: "p-0",
       sm: "p-4",

@@ -180,6 +180,7 @@ describe("Phase 9 — ML Evaluation Artifact Validation & Adapter", () => {
     expect(model.backtest.status).toBe("missing");
 
     render(<ModelEvaluationView evaluation={model} />);
+    fireEvent.click(screen.getByRole("button", { name: "Technical Audit" }));
     expect(screen.getByText(/Offline aggregate evaluation artifacts \(backend API offline\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Proxy backtest report unavailable/i)).toBeInTheDocument();
     expect(screen.getAllByText("Unavailable").length).toBeGreaterThanOrEqual(2);
@@ -195,6 +196,7 @@ describe("Phase 9 — ML Evaluation Artifact Validation & Adapter", () => {
     expect(model.backtest.status).toBe("invalid");
 
     render(<ModelEvaluationView evaluation={model} />);
+    fireEvent.click(screen.getByRole("button", { name: "Technical Audit" }));
     expect(screen.getByText(/Proxy backtest artifact failed validation/i)).toBeInTheDocument();
     expect(
       screen.getAllByText(/50 rows, which differs from the 821-row test cohort/i).length,
@@ -256,6 +258,7 @@ describe("Phase 9 — ML Evaluation Artifact Validation & Adapter", () => {
     });
     expect(badRenderModel.status).toBe("ready");
     render(<ModelEvaluationView evaluation={badRenderModel} />);
+    fireEvent.click(screen.getByRole("button", { name: "Technical Audit" }));
     expect(
       screen.getByText(/LLM-only forecasting benchmark failed validation/i),
     ).toBeInTheDocument();
@@ -273,6 +276,8 @@ describe("Phase 9 — ML Evaluation Artifact Validation & Adapter", () => {
     );
     expect(missingModel.status).toBe("ready");
     render(<ModelEvaluationView evaluation={missingModel} />);
+    const auditButtons = screen.getAllByRole("button", { name: "Technical Audit" });
+    fireEvent.click(auditButtons[auditButtons.length - 1]!);
     expect(screen.getAllByText(/LLM-only forecasting benchmark unavailable/i).length).toBeGreaterThanOrEqual(1);
   });
 });
@@ -291,6 +296,16 @@ describe("Phase 9 — ModelEvaluationView Scientific Rigor & Navigation Preserva
         onReturnToCampaign={vi.fn()}
       />,
     );
+
+    // Executive View is default with plain-English verdict & humanized figures
+    expect(screen.getByRole("button", { name: "Executive View" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/Ready for directional planning/i)).toBeInTheDocument();
+    expect(screen.getByText(/86\.0M views/i)).toBeInTheDocument();
+    expect(screen.getByText(/\+28\.2% more views/i)).toBeInTheDocument();
+    expect(screen.getByText(/Creator names kept private/i)).toBeInTheDocument();
+
+    // Switch to Technical Audit to verify all detailed scientific audit metrics remain intact
+    fireEvent.click(screen.getByRole("button", { name: "Technical Audit" }));
 
     // Runtime distinction: mock ML vs offline CatBoost evaluation
     expect(
@@ -393,6 +408,8 @@ describe("Phase 9 — ModelEvaluationView Scientific Rigor & Navigation Preserva
     fireEvent.change(briefInput, { target: { value: "Launching botanical sunscreen with ₹10L." } });
 
     fireEvent.click(screen.getByRole("button", { name: "Model evaluation" }));
+    expect(screen.getByText(/Ready for directional planning/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Technical Audit" }));
     expect(
       screen.getByRole("heading", { name: /Model evaluation & scientific methodology/i }),
     ).toBeInTheDocument();
@@ -422,6 +439,8 @@ describe("Phase 9 — ModelEvaluationView Scientific Rigor & Navigation Preserva
     fireEvent.change(refineInput, { target: { value: "Reduce budget to ₹6L" } });
 
     fireEvent.click(screen.getByRole("button", { name: /View benchmark & calibration/i }));
+    expect(screen.getByText(/Ready for directional planning/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Technical Audit" }));
     expect(
       screen.getByRole("heading", { name: /Model evaluation & scientific methodology/i }),
     ).toBeInTheDocument();
@@ -442,6 +461,8 @@ describe("Phase 9 — ModelEvaluationView Scientific Rigor & Navigation Preserva
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Model evaluation" }));
+    expect(screen.getByText(/Ready for directional planning/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Technical Audit" }));
     expect(
       screen.getByRole("heading", { name: /Model evaluation & scientific methodology/i }),
     ).toBeInTheDocument();

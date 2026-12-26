@@ -160,7 +160,7 @@ function PredictionRow({
                 {row.interval_state === "valid" && scaleMax > 0 ? (
                   <div
                     aria-hidden="true"
-                    className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full border border-accent bg-accent/25"
+                    className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full border border-[#29a8ff]/50 bg-[linear-gradient(90deg,rgb(0_116_228/0.35),rgb(41_176_255/0.45))] shadow-[0_0_10px_rgb(14_150_255/0.3),inset_0_1px_0_rgb(255_255_255/0.18)]"
                     style={{
                       left: `${lowPct}%`,
                       width: `${Math.max(whiskerWidthPct, 0.75)}%`,
@@ -181,7 +181,7 @@ function PredictionRow({
 
                 <div
                   aria-hidden="true"
-                  className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-accent shadow-xs"
+                  className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/60 bg-[linear-gradient(180deg,#3ab5ff_0%,#0074e4_100%)] shadow-[0_0_12px_rgb(14_150_255/0.65),inset_0_1px_0_rgb(255_255_255/0.5)]"
                   style={{ left: `${p50Pct}%` }}
                 />
               </div>

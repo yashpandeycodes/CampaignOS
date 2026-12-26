@@ -37,9 +37,9 @@ function CampaignLogoMark() {
   return (
     <span
       aria-hidden="true"
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-accent text-accent-foreground shadow-xs"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#4db8ff]/45 bg-[linear-gradient(180deg,#24a8ff_0%,#0074e4_100%)] text-accent-foreground shadow-[0_0_18px_rgb(14_150_255/0.48),0_4px_12px_rgb(0_0_0/0.5),inset_0_1px_0_rgb(255_255_255/0.45)]"
     >
-      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="2">
         <rect x="3.5" y="4.5" width="7" height="15" rx="1.5" />
         <rect x="13.5" y="4.5" width="7" height="6.5" rx="1.5" />
         <rect x="13.5" y="13.5" width="7" height="6" rx="1.5" />
@@ -337,18 +337,49 @@ export function CampaignIntake({
           />
         ) : undefined
       }
-      contentClassName={showWorkspace || showEvaluation ? "py-6 sm:py-8" : "max-w-3xl py-6 sm:py-9"}
+      contentClassName={
+        showWorkspace || showEvaluation ? "py-6 sm:py-8" : "max-w-4xl py-4 sm:py-5"
+      }
     >
-      <DecisionRegion className="space-y-6">
+      <DecisionRegion className="space-y-5">
         {!showWorkspace && !showEvaluation ? (
-          <div className="space-y-1.5">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-[28px] sm:leading-tight">
-              What are we planning today?
-            </h1>
-            <p className="text-sm leading-relaxed text-secondary-text sm:text-base">
-              Describe your campaign goal. We&apos;ll help you decide where your creator budget
-              should go.
-            </p>
+          <div className="relative overflow-hidden rounded-[var(--radius-lg)] border border-white/[0.06] bg-[#12151a] px-5 py-4 shadow-[var(--shadow-neu-raised)] sm:px-7 sm:py-5">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_65%_80%_at_75%_50%,rgb(14_150_255/0.14),transparent_65%)]"
+            />
+            <div className="relative z-10 flex flex-col items-center gap-4 text-center md:flex-row md:justify-between md:text-left">
+              <div className="space-y-2 md:max-w-md">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-border bg-accent-tint px-2.5 py-0.5 text-[11px] font-medium text-info-text shadow-[0_0_14px_rgb(14_150_255/0.2)]">
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-[#24a8ff] shadow-[0_0_8px_#24a8ff]"
+                    aria-hidden="true"
+                  />
+                  AI-Native Creator Campaign Planner
+                </span>
+                <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-[30px] sm:leading-[1.12]">
+                  What are we planning today?
+                </h1>
+                <p className="text-xs leading-relaxed text-secondary-text sm:text-sm">
+                  Describe your campaign goal. We&apos;ll help you decide where your creator budget
+                  should go.
+                </p>
+              </div>
+              <div className="relative flex w-full shrink-0 items-center justify-center md:w-[300px]">
+                <img
+                  src="/images/hero-studio.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  className="block aspect-[16/9] max-h-36 w-full object-contain object-center opacity-95 sm:max-h-40"
+                  style={{
+                    maskImage:
+                      "radial-gradient(ellipse 80% 84% at 50% 50%, black 56%, transparent 98%)",
+                    WebkitMaskImage:
+                      "radial-gradient(ellipse 80% 84% at 50% 50%, black 56%, transparent 98%)",
+                  }}
+                />
+              </div>
+            </div>
           </div>
         ) : null}
 

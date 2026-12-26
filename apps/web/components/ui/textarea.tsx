@@ -17,7 +17,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
       aria-invalid={invalid || undefined}
       className={cn(
         CONTROL_FIELD_CLASS,
-        "min-h-24 px-3 py-2 text-sm leading-relaxed",
+        "min-h-24 rounded-[var(--radius-md)] border border-white/[0.06] bg-[#14181d] px-3.5 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted-text shadow-[var(--shadow-neu-inset)]",
         resize === "none" ? "resize-none" : "resize-y",
         invalid && "border-destructive-accent focus-visible:ring-destructive-accent",
         className,

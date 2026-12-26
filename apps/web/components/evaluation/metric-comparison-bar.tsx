@@ -87,17 +87,17 @@ export function MetricComparisonGroup({
                     ? `${item.label} ${title}: Unavailable`
                     : `${item.label} ${title}: ${item.formattedValue} (${directionLabel})`
                 }
-                className="h-2.5 w-full overflow-hidden rounded-[var(--radius-sm)] border border-border bg-surface"
+                className="h-3 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#13171c] p-[1px] shadow-[var(--shadow-neu-inset)]"
               >
                 {!isUnavailable ? (
                   <div
                     className={cn(
-                      "h-full rounded-[var(--radius-sm)] transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-standard)]",
+                      "h-full rounded-full transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-standard)]",
                       isModel
-                        ? "bg-accent"
+                        ? "bg-[linear-gradient(90deg,#0074e4,#29b0ff)] shadow-[0_0_12px_rgb(14_150_255/0.55),inset_0_1px_0_rgb(255_255_255/0.35)]"
                         : isMedian
-                          ? "bg-border-control"
-                          : "bg-secondary-text",
+                          ? "bg-[linear-gradient(90deg,#3f4b5c,#607085)] shadow-[inset_0_1px_0_rgb(255_255_255/0.16)]"
+                          : "bg-[linear-gradient(90deg,#333d4b,#4d5b6e)] shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]",
                     )}
                     style={{ width: `${Math.max(item.widthPct, 2)}%` }}
                   />
@@ -193,17 +193,17 @@ export function CoverageCalibrationChart({
                 aria-label={`${row.label}: observed coverage ${formatNullableRate(row.coverageRate, 2)}${
                   nominalPct !== null ? ` against ${nominalPct.toFixed(0)}% nominal target` : ""
                 }`}
-                className="relative h-4 w-full overflow-hidden rounded-[var(--radius-sm)] border border-border bg-surface"
+                className="relative h-4 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#13171c] p-[1px] shadow-[var(--shadow-neu-inset)]"
               >
                 {covPct !== null ? (
                   <div
                     className={cn(
-                      "h-full transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-standard)]",
+                      "h-full rounded-full transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-standard)]",
                       row.tone === "model_uncalibrated"
-                        ? "border-r border-accent bg-accent/80"
+                        ? "border-r border-[#4db8ff]/60 bg-[linear-gradient(90deg,#0b5ca8,#248ce8)] shadow-[0_0_10px_rgb(14_150_255/0.35)]"
                         : row.tone === "cold"
-                          ? "bg-review-accent"
-                          : "bg-accent",
+                          ? "bg-[linear-gradient(90deg,#b45309,#fbbf24)] shadow-[0_0_12px_rgb(245_158_11/0.45),inset_0_1px_0_rgb(255_255_255/0.3)]"
+                          : "bg-[linear-gradient(90deg,#0074e4,#29b0ff)] shadow-[0_0_12px_rgb(14_150_255/0.55),inset_0_1px_0_rgb(255_255_255/0.35)]",
                     )}
                     style={{ width: `${covPct}%` }}
                   />
