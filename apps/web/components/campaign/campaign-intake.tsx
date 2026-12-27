@@ -125,6 +125,9 @@ export function CampaignIntake({
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const questionRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const previousPlanIdRef = useRef<string | null>(initialPlan?.plan_id ?? null);
+  const isAuthenticatedRef = useRef(false);
+  const isAccountPlanRef = useRef(false);
+  const lastTrackedPlanIdRef = useRef<string | null>(initialPlan?.plan_id ?? null);
 
   useEffect(() => {
     const currentPlanId = intake.plan?.plan_id ?? null;
@@ -183,6 +186,8 @@ export function CampaignIntake({
   };
 
   const handleStartNewBrief = () => {
+    isAccountPlanRef.current = false;
+    lastTrackedPlanIdRef.current = null;
     setContextCollapsed(false);
     intake.reset();
     window.requestAnimationFrame(() => {
@@ -190,12 +195,43 @@ export function CampaignIntake({
     });
   };
 
+  // Mark newly generated/updated plans as account-owned only if produced while signed in.
   useEffect(() => {
+    const currentId = intake.plan?.plan_id ?? null;
+    if (currentId && currentId !== lastTrackedPlanIdRef.current) {
+      lastTrackedPlanIdRef.current = currentId;
+      if (isAuthenticatedRef.current) {
+        isAccountPlanRef.current = true;
+      }
+    }
+  }, [intake.plan?.plan_id]);
+
+  useEffect(() => {
+    const onAuthChanged = (event: Event) => {
+      const authenticated = Boolean(
+        (event as CustomEvent<{ authenticated?: boolean }>).detail?.authenticated,
+      );
+      isAuthenticatedRef.current = authenticated;
+    };
+    const onLogout = () => {
+      // Protect private account data on sign-out without wiping an unsaved guest plan.
+      if (isAccountPlanRef.current) {
+        isAccountPlanRef.current = false;
+        lastTrackedPlanIdRef.current = null;
+        setContextCollapsed(false);
+        intake.reset();
+        window.requestAnimationFrame(() => {
+          composerRef.current?.focus();
+        });
+      }
+    };
     const onRestorePlan = (event: Event) => {
       const detail = (
         event as CustomEvent<{ plan: CampaignPlanResponse; originalBrief?: string }>
       ).detail;
       if (!detail?.plan) return;
+      isAccountPlanRef.current = true;
+      lastTrackedPlanIdRef.current = detail.plan.plan_id;
       setContextCollapsed(false);
       intake.restoreSavedPlan(detail.plan, detail.originalBrief);
       window.requestAnimationFrame(() => {
@@ -210,14 +246,20 @@ export function CampaignIntake({
         event as CustomEvent<{ plan: CampaignPlanResponse; originalBrief?: string }>
       ).detail;
       if (!detail?.plan) return;
+      isAccountPlanRef.current = true;
+      lastTrackedPlanIdRef.current = detail.plan.plan_id;
       intake.continueSavedCampaign(detail.plan, detail.originalBrief);
       window.requestAnimationFrame(() => {
         composerRef.current?.focus();
       });
     };
+    window.addEventListener("campaignos:auth-changed", onAuthChanged);
+    window.addEventListener("campaignos:logout", onLogout);
     window.addEventListener("campaignos:restore-plan", onRestorePlan);
     window.addEventListener("campaignos:continue-campaign", onContinueCampaign);
     return () => {
+      window.removeEventListener("campaignos:auth-changed", onAuthChanged);
+      window.removeEventListener("campaignos:logout", onLogout);
       window.removeEventListener("campaignos:restore-plan", onRestorePlan);
       window.removeEventListener("campaignos:continue-campaign", onContinueCampaign);
     };
