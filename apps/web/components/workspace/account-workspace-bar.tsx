@@ -79,12 +79,16 @@ export function AccountWorkspaceBar() {
   const [openedRun, setOpenedRun] = useState<WorkspaceRunDetail | null>(null);
   const [diffResult, setDiffResult] = useState<WorkspaceVersionDiff | null>(null);
   const [drawerError, setDrawerError] = useState<string | null>(null);
+  const [drawerLoading, setDrawerLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
     workspaceApi.me().then((res) => {
       if (active && res.ok) {
         setUser(res.data.user);
+        window.dispatchEvent(
+          new CustomEvent("campaignos:auth-changed", { detail: { authenticated: true } }),
+        );
       }
     });
     return () => {
@@ -94,22 +98,27 @@ export function AccountWorkspaceBar() {
 
   const loadWorkspaceData = useCallback(async () => {
     setDrawerError(null);
-    const [campRes, histRes, actRes] = await Promise.all([
-      workspaceApi.listCampaigns(25, 0),
-      workspaceApi.listHistory(25, 0),
-      workspaceApi.listActivity(25, 0),
-    ]);
-    if (campRes.ok) setCampaigns(campRes.data.items);
-    if (histRes.ok) setHistoryItems(histRes.data.items);
-    if (actRes.ok) setActivityItems(actRes.data.items);
-    const firstError = !campRes.ok
-      ? campRes.error.message
-      : !histRes.ok
-        ? histRes.error.message
-        : !actRes.ok
-          ? actRes.error.message
-          : null;
-    if (firstError) setDrawerError(firstError);
+    setDrawerLoading(true);
+    try {
+      const [campRes, histRes, actRes] = await Promise.all([
+        workspaceApi.listCampaigns(25, 0),
+        workspaceApi.listHistory(25, 0),
+        workspaceApi.listActivity(25, 0),
+      ]);
+      if (campRes.ok) setCampaigns(campRes.data.items);
+      if (histRes.ok) setHistoryItems(histRes.data.items);
+      if (actRes.ok) setActivityItems(actRes.data.items);
+      const firstError = !campRes.ok
+        ? campRes.error.message
+        : !histRes.ok
+          ? histRes.error.message
+          : !actRes.ok
+            ? actRes.error.message
+            : null;
+      if (firstError) setDrawerError(firstError);
+    } finally {
+      setDrawerLoading(false);
+    }
   }, []);
 
   const handleOpenDrawer = () => {
@@ -139,6 +148,9 @@ export function AccountWorkspaceBar() {
       return;
     }
     setUser(res.data.user);
+    window.dispatchEvent(
+      new CustomEvent("campaignos:auth-changed", { detail: { authenticated: true } }),
+    );
     setPassword("");
     setAuthModalOpen(false);
   };
@@ -152,6 +164,10 @@ export function AccountWorkspaceBar() {
     setActivityItems([]);
     setOpenedRun(null);
     setDiffResult(null);
+    window.dispatchEvent(
+      new CustomEvent("campaignos:auth-changed", { detail: { authenticated: false } }),
+    );
+    window.dispatchEvent(new CustomEvent("campaignos:logout"));
   };
 
   const handleSelectCampaign = async (camp: WorkspaceCampaignSummary) => {
@@ -438,7 +454,23 @@ export function AccountWorkspaceBar() {
                 </p>
               ) : null}
 
-              {openedRun ? (
+              {drawerLoading && !openedRun && !diffResult ? (
+                <div role="status" aria-live="polite" className="space-y-2.5">
+                  <div className="flex items-center gap-2 text-xs text-muted-text">
+                    <span
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-accent border-t-transparent"
+                    />
+                    <span>Loading saved workspace…</span>
+                  </div>
+                  {[0, 1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="h-14 animate-pulse rounded-[var(--radius-md)] border border-border bg-subtle"
+                    />
+                  ))}
+                </div>
+              ) : openedRun ? (
                 <div className="space-y-3">
                   <button
                     type="button"
